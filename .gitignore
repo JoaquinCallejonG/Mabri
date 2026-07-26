@@ -1,0 +1,45 @@
+# Entorno virtual
+venv/
+.venv/
+
+# Variables privadas
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Pruebas
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Editores
+.vscode/
+.idea/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Logs
+logs/
+*.log
+
+# Base de datos local
+*.db
+*.sqlite3
+
+# Archivos temporales
+*.tmp
+*.bak
+
+# Node y Tailwind
+node_modules/
+
+# Distribución
+build/
+dist/
+*.egg-info/
