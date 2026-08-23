@@ -2,21 +2,16 @@
 venv/
 .venv/
 
-# Variables privadas
-.env
-
 # Python
 __pycache__/
 *.py[cod]
-*$py.class
-*.so
+*.pyo
 
-# Pruebas
-.pytest_cache/
-.coverage
-htmlcov/
+# Variables y secretos
+.env
+.env.*
 
-# Editores
+# IDE
 .vscode/
 .idea/
 
@@ -25,21 +20,20 @@ htmlcov/
 Thumbs.db
 
 # Logs
-logs/
 *.log
+logs/
 
-# Base de datos local
-*.db
-*.sqlite3
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
 
 # Archivos temporales
 *.tmp
-*.bak
+*.swp
+*~
 
-# Node y Tailwind
-node_modules/
-
-# Distribución
-build/
-dist/
-*.egg-info/
+# Bases locales si alguna vez aparecen
+*.db
+*.sqlite
+*.sqlite3
