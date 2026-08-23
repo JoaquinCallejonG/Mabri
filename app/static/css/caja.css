@@ -1,0 +1,1251 @@
+/* =========================================================
+   MABRI POS — MÓDULO CAJA
+========================================================= */
+
+:root {
+    --pos-primary: #2f6b4f;
+    --pos-primary-dark: #23513c;
+    --pos-primary-soft: #dce8df;
+
+    --pos-background: #f3f1ea;
+    --pos-surface: #ffffff;
+    --pos-surface-soft: #f8f7f2;
+
+    --pos-text: #1f2d27;
+    --pos-text-secondary: #68736d;
+
+    --pos-border: #d4d8d2;
+
+    --pos-error: #a63c3c;
+    --pos-error-soft: #f7e3e3;
+
+    --pos-warning: #9b641c;
+    --pos-warning-soft: #f8ead2;
+
+    --pos-success: #3f7d57;
+    --pos-success-soft: #e1eee5;
+
+    --pos-radius-sm: 10px;
+    --pos-radius-md: 14px;
+    --pos-radius-lg: 18px;
+
+    --pos-shadow:
+        0 8px 24px rgba(31, 45, 39, 0.06);
+}
+
+.pos-page {
+    width: 100%;
+    max-width: 1800px;
+    margin: 0 auto;
+    color: var(--pos-text);
+}
+
+/* =========================================================
+   ALERTAS
+========================================================= */
+
+.alert {
+    margin-bottom: 18px;
+    padding: 14px 16px;
+    border: 1px solid transparent;
+    border-radius: var(--pos-radius-sm);
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+.alert-success {
+    color: var(--pos-success);
+    background: var(--pos-success-soft);
+    border-color: #c5ddcc;
+}
+
+.alert-error {
+    color: var(--pos-error);
+    background: var(--pos-error-soft);
+    border-color: #e7c1c1;
+}
+
+/* =========================================================
+   BOTONES
+========================================================= */
+
+.button {
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1px solid transparent;
+    border-radius: var(--pos-radius-sm);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    transition:
+        background-color 160ms ease,
+        border-color 160ms ease,
+        transform 160ms ease;
+}
+
+.button:hover {
+    transform: translateY(-1px);
+}
+
+.button:focus-visible,
+.text-button:focus-visible,
+.add-product-button:focus-visible,
+.charge-button:focus-visible,
+.modal__close:focus-visible {
+    outline: 3px solid rgba(47, 107, 79, 0.25);
+    outline-offset: 2px;
+}
+
+.button--primary {
+    color: #ffffff;
+    background: var(--pos-primary);
+}
+
+.button--primary:hover {
+    background: var(--pos-primary-dark);
+}
+
+.button--secondary {
+    color: var(--pos-text);
+    background: #ffffff;
+    border-color: var(--pos-border);
+}
+
+.button--danger {
+    color: #ffffff;
+    background: var(--pos-error);
+}
+
+.button--danger-outline {
+    color: var(--pos-error);
+    background: #ffffff;
+    border-color: #d7aaaa;
+}
+
+.button--large {
+    width: 100%;
+    min-height: 54px;
+    font-size: 1rem;
+}
+
+.text-button {
+    padding: 6px;
+    border: 0;
+    font: inherit;
+    font-weight: 700;
+    background: transparent;
+    cursor: pointer;
+}
+
+.text-button--danger {
+    color: var(--pos-error);
+}
+
+/* =========================================================
+   BADGES
+========================================================= */
+
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.status-badge--open {
+    color: var(--pos-success);
+    background: var(--pos-success-soft);
+}
+
+.status-badge--closed {
+    color: var(--pos-text-secondary);
+    background: #e8e9e4;
+}
+
+.status-badge--warning {
+    color: var(--pos-warning);
+    background: var(--pos-warning-soft);
+}
+
+/* =========================================================
+   CAJA CERRADA
+========================================================= */
+
+.closed-register {
+    width: min(100%, 540px);
+    margin: 70px auto;
+    padding: 40px;
+    text-align: center;
+    background: var(--pos-surface);
+    border: 1px solid var(--pos-border);
+    border-radius: var(--pos-radius-lg);
+    box-shadow: var(--pos-shadow);
+}
+
+.closed-register__icon {
+    display: grid;
+    place-items: center;
+    width: 78px;
+    height: 78px;
+    margin: 0 auto 20px;
+    color: var(--pos-primary);
+    background: var(--pos-primary-soft);
+    border-radius: 22px;
+}
+
+.closed-register__icon svg {
+    width: 42px;
+    height: 42px;
+}
+
+.closed-register h1 {
+    margin: 18px 0 8px;
+    font-size: clamp(1.8rem, 5vw, 2.4rem);
+}
+
+.closed-register > p {
+    max-width: 420px;
+    margin: 0 auto;
+    color: var(--pos-text-secondary);
+    line-height: 1.6;
+}
+
+.opening-form {
+    display: grid;
+    gap: 20px;
+    margin-top: 32px;
+    text-align: left;
+}
+
+/* =========================================================
+   FORMULARIOS
+========================================================= */
+
+.form-field {
+    display: grid;
+    gap: 8px;
+}
+
+.form-field label,
+.barcode-field label,
+.product-search label {
+    font-size: 0.88rem;
+    font-weight: 750;
+}
+
+.form-field label span {
+    color: var(--pos-error);
+}
+
+.form-field input,
+.form-field select,
+.form-field textarea,
+.barcode-field input,
+.product-search input,
+.discount-control input {
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 12px;
+    color: var(--pos-text);
+    background: #ffffff;
+    border: 1px solid var(--pos-border);
+    border-radius: var(--pos-radius-sm);
+    font: inherit;
+}
+
+.form-field textarea {
+    min-height: 90px;
+    resize: vertical;
+}
+
+.form-field input:focus,
+.form-field select:focus,
+.form-field textarea:focus,
+.barcode-field input:focus,
+.product-search input:focus,
+.discount-control input:focus {
+    outline: 3px solid rgba(47, 107, 79, 0.16);
+    border-color: var(--pos-primary);
+}
+
+.form-field small {
+    color: var(--pos-text-secondary);
+    font-size: 0.78rem;
+    line-height: 1.45;
+}
+
+.money-input {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    overflow: hidden;
+    background: #ffffff;
+    border: 1px solid var(--pos-border);
+    border-radius: var(--pos-radius-sm);
+}
+
+.money-input:focus-within {
+    outline: 3px solid rgba(47, 107, 79, 0.16);
+    border-color: var(--pos-primary);
+}
+
+.money-input > span {
+    padding-left: 14px;
+    color: var(--pos-text-secondary);
+    font-weight: 800;
+}
+
+.money-input input {
+    border: 0;
+    outline: 0;
+}
+
+.money-input--large input {
+    min-height: 58px;
+    font-size: 1.15rem;
+    font-weight: 800;
+}
+
+/* =========================================================
+   ENCABEZADO DE CAJA
+========================================================= */
+
+.register-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 20px;
+    padding: 20px 24px;
+    background: var(--pos-surface);
+    border: 1px solid var(--pos-border);
+    border-radius: var(--pos-radius-lg);
+    box-shadow: var(--pos-shadow);
+}
+
+.register-header__status-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+
+.register-header__shift {
+    color: var(--pos-text-secondary);
+    font-size: 0.88rem;
+    font-weight: 700;
+}
+
+.register-header h1 {
+    margin: 0;
+    font-size: clamp(1.55rem, 3vw, 2.1rem);
+}
+
+.register-header p {
+    margin: 6px 0 0;
+    color: var(--pos-text-secondary);
+    font-size: 0.9rem;
+}
+
+.register-header__actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 14px;
+}
+
+.shift-metric {
+    min-width: 120px;
+    padding-right: 16px;
+    border-right: 1px solid var(--pos-border);
+}
+
+.shift-metric span {
+    display: block;
+    margin-bottom: 3px;
+    color: var(--pos-text-secondary);
+    font-size: 0.76rem;
+}
+
+.shift-metric strong {
+    font-size: 1.25rem;
+}
+
+.shift-metric--money strong {
+    color: var(--pos-primary-dark);
+}
+
+/* =========================================================
+   ESTRUCTURA POS
+========================================================= */
+
+.pos-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(410px, 0.75fr);
+    gap: 20px;
+    align-items: start;
+}
+
+.pos-panel {
+    background: var(--pos-surface);
+    border: 1px solid var(--pos-border);
+    border-radius: var(--pos-radius-lg);
+    box-shadow: var(--pos-shadow);
+}
+
+.product-panel {
+    padding: 22px;
+}
+
+.sale-panel {
+    position: sticky;
+    top: 18px;
+    overflow: hidden;
+}
+
+.panel-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.panel-heading > div {
+    display: flex;
+    gap: 12px;
+}
+
+.panel-heading h2 {
+    margin: 0;
+    font-size: 1.2rem;
+}
+
+.panel-heading p {
+    margin: 4px 0 0;
+    color: var(--pos-text-secondary);
+    font-size: 0.85rem;
+}
+
+.panel-step {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
+    color: #ffffff;
+    background: var(--pos-primary);
+    border-radius: 9px;
+    font-size: 0.85rem;
+    font-weight: 800;
+}
+
+/* =========================================================
+   BÚSQUEDA DE PRODUCTOS
+========================================================= */
+
+.barcode-field,
+.product-search {
+    display: grid;
+    gap: 7px;
+}
+
+.product-search {
+    margin-top: 14px;
+}
+
+.barcode-field__control,
+.product-search__control {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    overflow: hidden;
+    background: #ffffff;
+    border: 1px solid var(--pos-border);
+    border-radius: var(--pos-radius-sm);
+}
+
+.barcode-field__control:focus-within,
+.product-search__control:focus-within {
+    outline: 3px solid rgba(47, 107, 79, 0.16);
+    border-color: var(--pos-primary);
+}
+
+.barcode-field__control svg,
+.product-search__control svg {
+    width: 22px;
+    height: 22px;
+    margin-left: 14px;
+    color: var(--pos-text-secondary);
+}
+
+.barcode-field input,
+.product-search input {
+    min-height: 54px;
+    border: 0;
+    outline: 0;
+}
+
+.barcode-field input {
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+
+.product-results-heading {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 24px 0 12px;
+}
+
+.product-results-heading h3 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.product-results-heading span {
+    color: var(--pos-text-secondary);
+    font-size: 0.8rem;
+}
+
+/* =========================================================
+   PRODUCTOS
+========================================================= */
+
+.product-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    max-height: calc(100vh - 410px);
+    min-height: 330px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.product-card {
+    min-width: 0;
+    background: var(--pos-surface-soft);
+    border: 1px solid var(--pos-border);
+    border-radius: var(--pos-radius-md);
+    transition:
+        border-color 150ms ease,
+        box-shadow 150ms ease;
+}
+
+.product-card:hover {
+    border-color: #aebdb3;
+    box-shadow: 0 5px 14px rgba(31, 45, 39, 0.06);
+}
+
+.product-card__content {
+    padding: 16px;
+}
+
+.product-card__code {
+    display: block;
+    margin-bottom: 7px;
+    color: var(--pos-text-secondary);
+    font-family: monospace;
+    font-size: 0.72rem;
+}
+
+.product-card h4 {
+    min-height: 44px;
+    margin: 0;
+    font-size: 0.95rem;
+    line-height: 1.4;
+}
+
+.product-card__footer {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.product-card__footer > div {
+    min-width: 0;
+}
+
+.product-card__footer strong {
+    display: block;
+    color: var(--pos-primary-dark);
+    font-size: 1.15rem;
+}
+
+.stock-label {
+    display: block;
+    margin-top: 3px;
+    color: var(--pos-text-secondary);
+    font-size: 0.72rem;
+}
+
+.stock-label--low {
+    color: var(--pos-warning);
+    font-weight: 750;
+}
+
+.add-product-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 38px;
+    padding: 0 10px;
+    color: var(--pos-primary-dark);
+    background: var(--pos-primary-soft);
+    border: 0;
+    border-radius: 9px;
+    font: inherit;
+    font-size: 0.76rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.add-product-button svg {
+    width: 16px;
+    height: 16px;
+}
+
+.add-product-button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.empty-products {
+    grid-column: 1 / -1;
+    display: grid;
+    place-content: center;
+    min-height: 280px;
+    text-align: center;
+}
+
+.empty-products h3 {
+    margin: 0;
+}
+
+.empty-products p {
+    color: var(--pos-text-secondary);
+}
+
+/* =========================================================
+   PRODUCTOS EN LA VENTA
+========================================================= */
+
+.sale-items {
+    max-height: 330px;
+    min-height: 210px;
+    overflow-y: auto;
+    padding: 0 20px;
+}
+
+.sale-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--pos-border);
+}
+
+.sale-item__name {
+    margin: 0;
+    font-size: 0.9rem;
+}
+
+.sale-item__price {
+    display: block;
+    margin-top: 4px;
+    color: var(--pos-text-secondary);
+    font-size: 0.76rem;
+}
+
+.sale-item__right {
+    display: grid;
+    justify-items: end;
+    gap: 8px;
+}
+
+.sale-item__subtotal {
+    font-size: 0.95rem;
+}
+
+.quantity-control {
+    display: inline-grid;
+    grid-template-columns: 34px 42px 34px;
+    align-items: center;
+    overflow: hidden;
+    border: 1px solid var(--pos-border);
+    border-radius: 9px;
+}
+
+.quantity-control button {
+    width: 34px;
+    height: 34px;
+    border: 0;
+    color: var(--pos-primary-dark);
+    background: var(--pos-primary-soft);
+    font: inherit;
+    font-size: 1.05rem;
+    font-weight: 900;
+    cursor: pointer;
+}
+
+.quantity-control span {
+    text-align: center;
+    font-size: 0.83rem;
+    font-weight: 800;
+}
+
+.remove-item-button {
+    padding: 3px;
+    color: var(--pos-error);
+    background: transparent;
+    border: 0;
+    font: inherit;
+    font-size: 0.74rem;
+    font-weight: 750;
+    cursor: pointer;
+}
+
+.empty-sale {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    min-height: 210px;
+    text-align: center;
+}
+
+.empty-sale div {
+    display: grid;
+    place-items: center;
+    width: 58px;
+    height: 58px;
+    margin-bottom: 12px;
+    color: var(--pos-primary);
+    background: var(--pos-primary-soft);
+    border-radius: 16px;
+}
+
+.empty-sale svg {
+    width: 30px;
+    height: 30px;
+}
+
+.empty-sale h3 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.empty-sale p {
+    margin: 5px 0 0;
+    color: var(--pos-text-secondary);
+    font-size: 0.82rem;
+}
+
+/* =========================================================
+   RESUMEN DE VENTA
+========================================================= */
+
+.sale-summary {
+    margin-top: 12px;
+    padding: 16px 20px;
+    background: var(--pos-surface-soft);
+    border-top: 1px solid var(--pos-border);
+    border-bottom: 1px solid var(--pos-border);
+}
+
+.summary-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 36px;
+    color: var(--pos-text-secondary);
+    font-size: 0.83rem;
+}
+
+.summary-row strong {
+    color: var(--pos-text);
+}
+
+.discount-control {
+    display: grid;
+    grid-template-columns: auto 88px;
+    align-items: center;
+    overflow: hidden;
+    background: #ffffff;
+    border: 1px solid var(--pos-border);
+    border-radius: 8px;
+}
+
+.discount-control span {
+    padding-left: 9px;
+}
+
+.discount-control input {
+    min-height: 34px;
+    padding: 5px 8px;
+    border: 0;
+    text-align: right;
+}
+
+.summary-total {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 18px;
+    margin-top: 10px;
+    padding-top: 14px;
+    border-top: 1px dashed #bec6c0;
+}
+
+.summary-total span {
+    font-size: 0.92rem;
+    font-weight: 750;
+}
+
+.summary-total strong {
+    color: var(--pos-primary-dark);
+    font-size: clamp(1.8rem, 4vw, 2.5rem);
+    line-height: 1;
+}
+
+/* =========================================================
+   MÉTODOS DE PAGO
+========================================================= */
+
+.payment-methods {
+    margin: 0;
+    padding: 18px 20px 0;
+    border: 0;
+}
+
+.payment-methods legend {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 13px;
+    font-size: 0.95rem;
+    font-weight: 800;
+}
+
+.payment-methods .panel-step {
+    width: 26px;
+    height: 26px;
+}
+
+.payment-method-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+}
+
+.payment-option {
+    cursor: pointer;
+}
+
+.payment-option input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.payment-option__content {
+    display: grid;
+    gap: 3px;
+    min-height: 66px;
+    padding: 12px;
+    background: #ffffff;
+    border: 1px solid var(--pos-border);
+    border-radius: var(--pos-radius-sm);
+    transition:
+        background-color 150ms ease,
+        border-color 150ms ease;
+}
+
+.payment-option input:checked + .payment-option__content {
+    background: var(--pos-primary-soft);
+    border-color: var(--pos-primary);
+}
+
+.payment-option input:focus-visible + .payment-option__content {
+    outline: 3px solid rgba(47, 107, 79, 0.2);
+    outline-offset: 2px;
+}
+
+.payment-option strong {
+    font-size: 0.85rem;
+}
+
+.payment-option small {
+    color: var(--pos-text-secondary);
+    font-size: 0.72rem;
+}
+
+.cash-payment {
+    display: grid;
+    grid-template-columns: 1fr 150px;
+    gap: 12px;
+    align-items: end;
+    padding: 16px 20px 0;
+}
+
+.change-display {
+    display: grid;
+    gap: 5px;
+    min-height: 72px;
+    padding: 12px;
+    color: var(--pos-primary-dark);
+    background: var(--pos-primary-soft);
+    border-radius: var(--pos-radius-sm);
+}
+
+.change-display span {
+    font-size: 0.75rem;
+}
+
+.change-display strong {
+    font-size: 1.3rem;
+}
+
+/* =========================================================
+   BOTÓN COBRAR
+========================================================= */
+
+.charge-button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: calc(100% - 40px);
+    min-height: 66px;
+    margin: 18px 20px 20px;
+    padding: 0 20px;
+    color: #ffffff;
+    background: var(--pos-primary);
+    border: 0;
+    border-radius: var(--pos-radius-md);
+    font: inherit;
+    cursor: pointer;
+}
+
+.charge-button span {
+    font-size: 1rem;
+    font-weight: 800;
+}
+
+.charge-button strong {
+    font-size: 1.45rem;
+}
+
+.charge-button:hover:not(:disabled) {
+    background: var(--pos-primary-dark);
+}
+
+.charge-button:disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+}
+
+/* =========================================================
+   MODAL
+========================================================= */
+
+.modal {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: none;
+    place-items: center;
+    padding: 20px;
+}
+
+.modal.is-open {
+    display: grid;
+}
+
+.modal__backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(21, 31, 26, 0.58);
+}
+
+.modal__dialog {
+    position: relative;
+    z-index: 1;
+    width: min(100%, 720px);
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+    background: var(--pos-surface);
+    border-radius: var(--pos-radius-lg);
+    box-shadow: 0 24px 80px rgba(17, 27, 22, 0.22);
+}
+
+.modal__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 24px;
+    border-bottom: 1px solid var(--pos-border);
+}
+
+.modal__header h2 {
+    margin: 10px 0 4px;
+}
+
+.modal__header p {
+    margin: 0;
+    color: var(--pos-text-secondary);
+}
+
+.modal__close {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 10px;
+    font-size: 1.5rem;
+    cursor: pointer;
+}
+
+.modal__footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 18px 24px;
+    border-top: 1px solid var(--pos-border);
+}
+
+/* =========================================================
+   CIERRE DE CAJA
+========================================================= */
+
+.close-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    padding: 22px 24px;
+}
+
+.close-summary-grid article {
+    padding: 15px;
+    background: var(--pos-surface-soft);
+    border: 1px solid var(--pos-border);
+    border-radius: var(--pos-radius-sm);
+}
+
+.close-summary-grid span,
+.expected-cash span {
+    display: block;
+    margin-bottom: 5px;
+    color: var(--pos-text-secondary);
+    font-size: 0.76rem;
+}
+
+.close-summary-grid strong {
+    font-size: 1.2rem;
+}
+
+.payment-breakdown {
+    margin: 0 24px;
+    padding: 18px;
+    background: #ffffff;
+    border: 1px solid var(--pos-border);
+    border-radius: var(--pos-radius-md);
+}
+
+.payment-breakdown h3 {
+    margin: 0 0 12px;
+    font-size: 0.95rem;
+}
+
+.payment-breakdown > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 9px 0;
+    border-bottom: 1px solid #eceeea;
+    font-size: 0.86rem;
+}
+
+.payment-breakdown > div:last-child {
+    border-bottom: 0;
+}
+
+.cash-count {
+    display: grid;
+    gap: 17px;
+    padding: 22px 24px;
+}
+
+.expected-cash {
+    padding: 17px;
+    color: var(--pos-primary-dark);
+    background: var(--pos-primary-soft);
+    border-radius: var(--pos-radius-md);
+}
+
+.expected-cash strong {
+    display: block;
+    font-size: 1.7rem;
+}
+
+.expected-cash small {
+    display: block;
+    margin-top: 5px;
+    color: var(--pos-text-secondary);
+}
+
+.cash-difference {
+    padding: 15px;
+    background: var(--pos-surface-soft);
+    border: 1px solid var(--pos-border);
+    border-radius: var(--pos-radius-sm);
+}
+
+.cash-difference span {
+    display: block;
+    color: var(--pos-text-secondary);
+    font-size: 0.76rem;
+}
+
+.cash-difference strong {
+    display: block;
+    margin: 4px 0;
+    font-size: 1.35rem;
+}
+
+.cash-difference.is-positive {
+    color: var(--pos-success);
+    background: var(--pos-success-soft);
+    border-color: #c5ddcc;
+}
+
+.cash-difference.is-negative {
+    color: var(--pos-error);
+    background: var(--pos-error-soft);
+    border-color: #e7c1c1;
+}
+
+/* =========================================================
+   RESPONSIVE
+========================================================= */
+
+@media (max-width: 1200px) {
+    .pos-layout {
+        grid-template-columns: minmax(0, 1fr) 410px;
+    }
+
+    .product-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .register-header {
+        align-items: flex-start;
+    }
+
+    .register-header__actions {
+        flex-wrap: wrap;
+    }
+}
+
+@media (max-width: 980px) {
+    .register-header {
+        display: grid;
+    }
+
+    .register-header__actions {
+        justify-content: flex-start;
+    }
+
+    .pos-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .sale-panel {
+        position: static;
+        order: -1;
+    }
+
+    .product-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        max-height: none;
+    }
+}
+
+@media (max-width: 650px) {
+    .register-header {
+        padding: 18px;
+    }
+
+    .register-header__actions {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        width: 100%;
+    }
+
+    .register-header__actions .button {
+        grid-column: 1 / -1;
+    }
+
+    .shift-metric {
+        padding: 10px;
+        background: var(--pos-surface-soft);
+        border: 0;
+        border-radius: 10px;
+    }
+
+    .product-panel {
+        padding: 16px;
+    }
+
+    .product-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .payment-method-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .cash-payment {
+        grid-template-columns: 1fr;
+    }
+
+    .close-summary-grid {
+        grid-template-columns: 1fr;
+        padding: 18px;
+    }
+
+    .payment-breakdown {
+        margin: 0 18px;
+    }
+
+    .cash-count {
+        padding: 18px;
+    }
+
+    .modal {
+        padding: 8px;
+    }
+
+    .modal__dialog {
+        max-height: calc(100vh - 16px);
+    }
+
+    .modal__footer {
+        display: grid;
+        grid-template-columns: 1fr;
+    }
+
+    .closed-register {
+        margin: 20px auto;
+        padding: 28px 20px;
+    }
+}

@@ -1,0 +1,1018 @@
+{% extends "base.html" %}
+
+
+{% block title %}
+Productos | Mabri POS
+{% endblock %}
+
+
+{% block extra_css %}
+<link
+    rel="stylesheet"
+    href="{{ url_for('static', path='css/productos.css') }}"
+>
+{% endblock %}
+
+
+{% block content %}
+
+{% set productos_lista = productos | default([]) %}
+{% set categorias_lista = categorias | default([]) %}
+{% set permisos = usuario.permisos | default([]) if usuario else [] %}
+
+
+<section class="products-page">
+
+    <!-- =====================================================
+         ENCABEZADO
+    ====================================================== -->
+
+    <header class="products-header">
+
+        <div>
+
+            <p class="products-eyebrow">
+                Catálogo
+            </p>
+
+            <h1>
+                Productos
+            </h1>
+
+            <p>
+                Administra los productos disponibles para venta,
+                sus precios y existencias.
+            </p>
+
+        </div>
+
+
+        <button
+            type="button"
+            class="button button--primary button--large"
+            data-open-create-product
+        >
+            <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+            >
+                <path d="M12 5v14"></path>
+                <path d="M5 12h14"></path>
+            </svg>
+
+            Nuevo producto
+        </button>
+
+    </header>
+
+
+    <!-- =====================================================
+         MENSAJES
+    ====================================================== -->
+
+    {% if mensaje %}
+        <div class="products-alert products-alert--success">
+            {{ mensaje }}
+        </div>
+    {% endif %}
+
+    {% if error %}
+        <div class="products-alert products-alert--error">
+            {{ error }}
+        </div>
+    {% endif %}
+
+
+    <!-- =====================================================
+         INDICADORES
+    ====================================================== -->
+
+    <section class="products-stats">
+
+        <article class="product-stat">
+
+            <span>
+                Productos
+            </span>
+
+            <strong>
+                {{ productos_lista | length }}
+            </strong>
+
+            <small>
+                Registros en el catálogo
+            </small>
+
+        </article>
+
+
+        <article class="product-stat">
+
+            <span>
+                Con stock
+            </span>
+
+            <strong>
+                {{
+                    productos_lista
+                    | selectattr("stock", "greaterthan", 0)
+                    | list
+                    | length
+                }}
+            </strong>
+
+            <small>
+                Disponibles para venta
+            </small>
+
+        </article>
+
+
+        <article class="product-stat product-stat--warning">
+
+            <span>
+                Stock bajo
+            </span>
+
+            <strong>
+                {{
+                    productos_lista
+                    | selectattr("stock_bajo", "equalto", true)
+                    | list
+                    | length
+                }}
+            </strong>
+
+            <small>
+                Requieren reposición
+            </small>
+
+        </article>
+
+
+        <article class="product-stat product-stat--danger">
+
+            <span>
+                Sin stock
+            </span>
+
+            <strong>
+                {{
+                    productos_lista
+                    | selectattr("stock", "equalto", 0)
+                    | list
+                    | length
+                }}
+            </strong>
+
+            <small>
+                No disponibles
+            </small>
+
+        </article>
+
+    </section>
+
+
+    <!-- =====================================================
+         CONTENEDOR PRINCIPAL
+    ====================================================== -->
+
+    <section class="products-panel">
+
+        <!-- FILTROS -->
+
+        <div class="products-toolbar">
+
+            <div class="products-search">
+
+                <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    aria-hidden="true"
+                >
+                    <circle cx="11" cy="11" r="7"></circle>
+                    <path d="M20 20l-4-4"></path>
+                </svg>
+
+                <input
+                    id="products-search"
+                    type="search"
+                    placeholder="Buscar por nombre, código o categoría"
+                    autocomplete="off"
+                >
+
+            </div>
+
+
+            <select
+                id="products-category-filter"
+                class="products-filter"
+            >
+                <option value="">
+                    Todas las categorías
+                </option>
+
+                {% for categoria in categorias_lista %}
+                    <option value="{{ categoria.nombre | lower }}">
+                        {{ categoria.nombre }}
+                    </option>
+                {% endfor %}
+            </select>
+
+
+            <select
+                id="products-stock-filter"
+                class="products-filter"
+            >
+                <option value="">
+                    Todo el inventario
+                </option>
+
+                <option value="available">
+                    Con stock
+                </option>
+
+                <option value="low">
+                    Stock bajo
+                </option>
+
+                <option value="empty">
+                    Sin stock
+                </option>
+            </select>
+
+        </div>
+
+
+        <!-- ENCABEZADO DEL LISTADO -->
+
+        <div class="products-panel__heading">
+
+            <div>
+                <h2>
+                    Catálogo de productos
+                </h2>
+
+                <p>
+                    Selecciona un producto para modificarlo o eliminarlo.
+                </p>
+            </div>
+
+            <span id="products-result-count">
+                {{ productos_lista | length }} productos
+            </span>
+
+        </div>
+
+
+        <!-- LISTADO -->
+
+        {% if productos_lista %}
+
+            <div
+                class="products-grid"
+                id="products-grid"
+            >
+
+                {% for producto in productos_lista %}
+
+                    <article
+                        class="product-card"
+                        data-product-card
+                        data-product-id="{{ producto.id }}"
+                        data-product-name="{{ producto.nombre | lower }}"
+                        data-product-category="{{ producto.categoria | default('Sin categoría') | lower }}"
+                        data-product-code="{{ producto.codigo_barras | default('') | lower }}"
+                        data-product-stock="{{ producto.stock }}"
+                        data-product-minimum="{{ producto.stock_minimo | default(0) }}"
+                    >
+
+                        <div class="product-card__top">
+
+                            <div class="product-card__image">
+
+                                {% if producto.imagen_url %}
+
+                                    <img
+                                        src="{{ producto.imagen_url }}"
+                                        alt="{{ producto.nombre }}"
+                                    >
+
+                                {% else %}
+
+                                    <svg
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        stroke-width="2"
+                                        aria-hidden="true"
+                                    >
+                                        <path d="M3 7l9-4 9 4-9 4z"></path>
+                                        <path d="M3 7v10l9 4 9-4V7"></path>
+                                        <path d="M12 11v10"></path>
+                                    </svg>
+
+                                {% endif %}
+
+                            </div>
+
+
+                            <div class="product-card__badges">
+
+                                {% if producto.stock == 0 %}
+
+                                    <span class="product-badge product-badge--danger">
+                                        Sin stock
+                                    </span>
+
+                                {% elif producto.stock <= producto.stock_minimo %}
+
+                                    <span class="product-badge product-badge--warning">
+                                        Stock bajo
+                                    </span>
+
+                                {% else %}
+
+                                    <span class="product-badge product-badge--success">
+                                        Disponible
+                                    </span>
+
+                                {% endif %}
+
+                            </div>
+
+                        </div>
+
+
+                        <div class="product-card__body">
+
+                            <span class="product-card__category">
+                                {{ producto.categoria | default("Sin categoría") }}
+                            </span>
+
+                            <h3>
+                                {{ producto.nombre }}
+                            </h3>
+
+                            <p>
+                                Código:
+                                {{ producto.codigo_barras | default("Sin código") }}
+                            </p>
+
+
+                            <div class="product-card__information">
+
+                                <div>
+                                    <span>
+                                        Precio
+                                    </span>
+
+                                    <strong>
+                                        ${{ "{:,.0f}".format(
+                                            producto.precio
+                                        ).replace(",", ".") }}
+                                    </strong>
+                                </div>
+
+                                <div>
+                                    <span>
+                                        Stock
+                                    </span>
+
+                                    <strong>
+                                        {{ producto.stock }}
+                                    </strong>
+                                </div>
+
+                            </div>
+
+                        </div>
+
+
+                        <div class="product-card__actions">
+
+                            <button
+                                type="button"
+                                class="product-action product-action--edit"
+                                data-open-edit-product
+                                data-id="{{ producto.id }}"
+                                data-name="{{ producto.nombre }}"
+                                data-code="{{ producto.codigo_barras | default('') }}"
+                                data-category="{{ producto.categoria_id | default('') }}"
+                                data-price="{{ producto.precio }}"
+                                data-stock="{{ producto.stock }}"
+                                data-minimum="{{ producto.stock_minimo | default(0) }}"
+                                data-description="{{ producto.descripcion | default('') }}"
+                            >
+                                <svg
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                    aria-hidden="true"
+                                >
+                                    <path d="M12 20h9"></path>
+                                    <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"></path>
+                                </svg>
+
+                                Modificar
+                            </button>
+
+
+                            <button
+                                type="button"
+                                class="product-action product-action--delete"
+                                data-open-delete-product
+                                data-id="{{ producto.id }}"
+                                data-name="{{ producto.nombre }}"
+                            >
+                                <svg
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                    aria-hidden="true"
+                                >
+                                    <path d="M3 6h18"></path>
+                                    <path d="M8 6V4h8v2"></path>
+                                    <path d="M19 6l-1 14H6L5 6"></path>
+                                </svg>
+
+                                Eliminar
+                            </button>
+
+                        </div>
+
+                    </article>
+
+                {% endfor %}
+
+            </div>
+
+
+            <div
+                class="products-empty products-empty--filtered"
+                id="products-filtered-empty"
+                hidden
+            >
+                <h3>
+                    No se encontraron productos
+                </h3>
+
+                <p>
+                    Prueba modificando los filtros de búsqueda.
+                </p>
+            </div>
+
+        {% else %}
+
+            <div class="products-empty">
+
+                <div class="products-empty__icon">
+
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        aria-hidden="true"
+                    >
+                        <path d="M3 7l9-4 9 4-9 4z"></path>
+                        <path d="M3 7v10l9 4 9-4V7"></path>
+                    </svg>
+
+                </div>
+
+                <h3>
+                    Todavía no existen productos
+                </h3>
+
+                <p>
+                    Ingresa el primer producto del catálogo.
+                </p>
+
+                <button
+                    type="button"
+                    class="button button--primary"
+                    data-open-create-product
+                >
+                    Agregar producto
+                </button>
+
+            </div>
+
+        {% endif %}
+
+    </section>
+
+
+    <!-- =====================================================
+         MODAL CREAR PRODUCTO
+    ====================================================== -->
+
+    <dialog
+        class="product-modal"
+        id="create-product-modal"
+    >
+
+        <form
+            method="post"
+            action="/productos/crear"
+            class="product-modal__dialog"
+            data-demo-product-form
+        >
+
+            <div class="product-modal__header">
+
+                <div>
+                    <span class="product-modal__eyebrow">
+                        Nuevo registro
+                    </span>
+
+                    <h2>
+                        Ingresar producto
+                    </h2>
+
+                    <p>
+                        Completa los datos principales del producto.
+                    </p>
+                </div>
+
+                <button
+                    type="button"
+                    class="product-modal__close"
+                    data-close-product-modal
+                    aria-label="Cerrar modal"
+                >
+                    ×
+                </button>
+
+            </div>
+
+
+            <div class="product-form-grid">
+
+                <div class="form-field form-field--wide">
+
+                    <label for="create-name">
+                        Nombre del producto <span>*</span>
+                    </label>
+
+                    <input
+                        id="create-name"
+                        name="nombre"
+                        type="text"
+                        required
+                    >
+
+                </div>
+
+
+                <div class="form-field">
+
+                    <label for="create-code">
+                        Código de barras
+                    </label>
+
+                    <input
+                        id="create-code"
+                        name="codigo_barras"
+                        type="text"
+                    >
+
+                </div>
+
+
+                <div class="form-field">
+
+                    <label for="create-category">
+                        Categoría
+                    </label>
+
+                    <select
+                        id="create-category"
+                        name="categoria_id"
+                    >
+                        <option value="">
+                            Sin categoría
+                        </option>
+
+                        {% for categoria in categorias_lista %}
+                            <option value="{{ categoria.id }}">
+                                {{ categoria.nombre }}
+                            </option>
+                        {% endfor %}
+                    </select>
+
+                </div>
+
+
+                <div class="form-field">
+
+                    <label for="create-price">
+                        Precio de venta <span>*</span>
+                    </label>
+
+                    <div class="money-input">
+
+                        <span>$</span>
+
+                        <input
+                            id="create-price"
+                            name="precio"
+                            type="number"
+                            min="0"
+                            step="1"
+                            required
+                        >
+
+                    </div>
+
+                </div>
+
+
+                <div class="form-field">
+
+                    <label for="create-stock">
+                        Stock inicial <span>*</span>
+                    </label>
+
+                    <input
+                        id="create-stock"
+                        name="stock"
+                        type="number"
+                        min="0"
+                        step="1"
+                        value="0"
+                        required
+                    >
+
+                </div>
+
+
+                <div class="form-field">
+
+                    <label for="create-minimum">
+                        Stock mínimo
+                    </label>
+
+                    <input
+                        id="create-minimum"
+                        name="stock_minimo"
+                        type="number"
+                        min="0"
+                        step="1"
+                        value="5"
+                    >
+
+                </div>
+
+
+                <div class="form-field form-field--wide">
+
+                    <label for="create-description">
+                        Descripción
+                    </label>
+
+                    <textarea
+                        id="create-description"
+                        name="descripcion"
+                        rows="3"
+                    ></textarea>
+
+                </div>
+
+            </div>
+
+
+            <div class="product-modal__footer">
+
+                <button
+                    type="button"
+                    class="button button--secondary"
+                    data-close-product-modal
+                >
+                    Cancelar
+                </button>
+
+                <button
+                    type="submit"
+                    class="button button--primary"
+                >
+                    Guardar producto
+                </button>
+
+            </div>
+
+        </form>
+
+    </dialog>
+
+
+    <!-- =====================================================
+         MODAL MODIFICAR PRODUCTO
+    ====================================================== -->
+
+    <dialog
+        class="product-modal"
+        id="edit-product-modal"
+    >
+
+        <form
+            method="post"
+            action=""
+            class="product-modal__dialog"
+            id="edit-product-form"
+            data-demo-product-form
+        >
+
+            <div class="product-modal__header">
+
+                <div>
+                    <span class="product-modal__eyebrow">
+                        Edición
+                    </span>
+
+                    <h2>
+                        Modificar producto
+                    </h2>
+
+                    <p>
+                        Actualiza la información del producto seleccionado.
+                    </p>
+                </div>
+
+                <button
+                    type="button"
+                    class="product-modal__close"
+                    data-close-product-modal
+                    aria-label="Cerrar modal"
+                >
+                    ×
+                </button>
+
+            </div>
+
+
+            <input
+                id="edit-id"
+                name="producto_id"
+                type="hidden"
+            >
+
+
+            <div class="product-form-grid">
+
+                <div class="form-field form-field--wide">
+
+                    <label for="edit-name">
+                        Nombre del producto <span>*</span>
+                    </label>
+
+                    <input
+                        id="edit-name"
+                        name="nombre"
+                        type="text"
+                        required
+                    >
+
+                </div>
+
+
+                <div class="form-field">
+
+                    <label for="edit-code">
+                        Código de barras
+                    </label>
+
+                    <input
+                        id="edit-code"
+                        name="codigo_barras"
+                        type="text"
+                    >
+
+                </div>
+
+
+                <div class="form-field">
+
+                    <label for="edit-category">
+                        Categoría
+                    </label>
+
+                    <select
+                        id="edit-category"
+                        name="categoria_id"
+                    >
+                        <option value="">
+                            Sin categoría
+                        </option>
+
+                        {% for categoria in categorias_lista %}
+                            <option value="{{ categoria.id }}">
+                                {{ categoria.nombre }}
+                            </option>
+                        {% endfor %}
+                    </select>
+
+                </div>
+
+
+                <div class="form-field">
+
+                    <label for="edit-price">
+                        Precio de venta <span>*</span>
+                    </label>
+
+                    <div class="money-input">
+
+                        <span>$</span>
+
+                        <input
+                            id="edit-price"
+                            name="precio"
+                            type="number"
+                            min="0"
+                            step="1"
+                            required
+                        >
+
+                    </div>
+
+                </div>
+
+
+                <div class="form-field">
+
+                    <label for="edit-stock">
+                        Stock actual <span>*</span>
+                    </label>
+
+                    <input
+                        id="edit-stock"
+                        name="stock"
+                        type="number"
+                        min="0"
+                        step="1"
+                        required
+                    >
+
+                </div>
+
+
+                <div class="form-field">
+
+                    <label for="edit-minimum">
+                        Stock mínimo
+                    </label>
+
+                    <input
+                        id="edit-minimum"
+                        name="stock_minimo"
+                        type="number"
+                        min="0"
+                        step="1"
+                    >
+
+                </div>
+
+
+                <div class="form-field form-field--wide">
+
+                    <label for="edit-description">
+                        Descripción
+                    </label>
+
+                    <textarea
+                        id="edit-description"
+                        name="descripcion"
+                        rows="3"
+                    ></textarea>
+
+                </div>
+
+            </div>
+
+
+            <div class="product-modal__footer">
+
+                <button
+                    type="button"
+                    class="button button--secondary"
+                    data-close-product-modal
+                >
+                    Cancelar
+                </button>
+
+                <button
+                    type="submit"
+                    class="button button--primary"
+                >
+                    Guardar cambios
+                </button>
+
+            </div>
+
+        </form>
+
+    </dialog>
+
+
+    <!-- =====================================================
+         MODAL ELIMINAR PRODUCTO
+    ====================================================== -->
+
+    <dialog
+        class="product-modal product-modal--small"
+        id="delete-product-modal"
+    >
+
+        <form
+            method="post"
+            action=""
+            class="product-modal__dialog"
+            id="delete-product-form"
+            data-demo-product-form
+        >
+
+            <div class="delete-confirmation">
+
+                <div class="delete-confirmation__icon">
+
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        aria-hidden="true"
+                    >
+                        <path d="M3 6h18"></path>
+                        <path d="M8 6V4h8v2"></path>
+                        <path d="M19 6l-1 14H6L5 6"></path>
+                    </svg>
+
+                </div>
+
+                <h2>
+                    Eliminar producto
+                </h2>
+
+                <p>
+                    ¿Estás seguro de eliminar
+                    <strong id="delete-product-name"></strong>?
+                </p>
+
+                <p class="delete-confirmation__warning">
+                    Esta acción no se podrá deshacer.
+                </p>
+
+            </div>
+
+
+            <input
+                id="delete-product-id"
+                name="producto_id"
+                type="hidden"
+            >
+
+
+            <div class="product-modal__footer">
+
+                <button
+                    type="button"
+                    class="button button--secondary"
+                    data-close-product-modal
+                >
+                    Cancelar
+                </button>
+
+                <button
+                    type="submit"
+                    class="button button--danger"
+                >
+                    Eliminar producto
+                </button>
+
+            </div>
+
+        </form>
+
+    </dialog>
+
+</section>
+
+{% endblock %}
+
+
+{% block extra_js %}
+<script
+    src="{{ url_for('static', path='js/productos.js') }}"
+    defer
+></script>
+{% endblock %}

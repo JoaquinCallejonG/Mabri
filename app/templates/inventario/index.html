@@ -1,0 +1,635 @@
+{% extends "base.html" %}
+
+
+{% block title %}
+Inventario | Mabri POS
+{% endblock %}
+
+
+{% block extra_css %}
+<link
+    rel="stylesheet"
+    href="{{ url_for('static', path='css/inventario.css') }}"
+>
+{% endblock %}
+
+
+{% block content %}
+
+{% set productos_lista = productos | default([]) %}
+{% set movimientos_lista = movimientos | default([]) %}
+{% set resumen_inventario = resumen | default({}) %}
+
+
+<section class="inventory-page">
+
+
+    <header class="inventory-header">
+
+        <div>
+            <p class="inventory-eyebrow">
+                Control de existencias
+            </p>
+
+            <h1>
+                Inventario
+            </h1>
+
+            <p>
+                Revisa el stock actual y registra entradas,
+                salidas o ajustes de productos.
+            </p>
+        </div>
+
+
+        <button
+            type="button"
+            class="button button--primary button--large"
+            data-open-movement-modal
+        >
+            <span class="button__icon">+</span>
+            Registrar movimiento
+        </button>
+
+    </header>
+
+
+    <section class="inventory-stats">
+
+        <article class="inventory-stat">
+            <span>Productos</span>
+
+            <strong>
+                {{ resumen_inventario.get("productos", 0) }}
+            </strong>
+
+            <small>
+                Productos inventariados
+            </small>
+        </article>
+
+
+        <article class="inventory-stat">
+            <span>Unidades disponibles</span>
+
+            <strong>
+                {{ resumen_inventario.get("unidades", 0) }}
+            </strong>
+
+            <small>
+                Stock total registrado
+            </small>
+        </article>
+
+
+        <article class="inventory-stat inventory-stat--warning">
+            <span>Stock bajo</span>
+
+            <strong>
+                {{ resumen_inventario.get("stock_bajo", 0) }}
+            </strong>
+
+            <small>
+                Requieren reposición
+            </small>
+        </article>
+
+
+        <article class="inventory-stat inventory-stat--danger">
+            <span>Sin stock</span>
+
+            <strong>
+                {{ resumen_inventario.get("sin_stock", 0) }}
+            </strong>
+
+            <small>
+                Productos agotados
+            </small>
+        </article>
+
+    </section>
+
+
+    <section class="inventory-layout">
+
+        <!-- =============================================
+             EXISTENCIAS
+        ============================================== -->
+
+        <article class="inventory-panel">
+
+            <div class="inventory-panel__header">
+                <div>
+                    <h2>
+                        Existencias por producto
+                    </h2>
+
+                    <p>
+                        Stock disponible y nivel mínimo.
+                    </p>
+                </div>
+            </div>
+
+
+            <div class="inventory-toolbar">
+
+                <div class="inventory-search">
+                    <span>⌕</span>
+
+                    <input
+                        id="inventory-product-search"
+                        type="search"
+                        placeholder="Buscar producto o código"
+                    >
+                </div>
+
+
+                <select id="inventory-stock-filter">
+                    <option value="">
+                        Todos
+                    </option>
+
+                    <option value="available">
+                        Con stock
+                    </option>
+
+                    <option value="low">
+                        Stock bajo
+                    </option>
+
+                    <option value="empty">
+                        Sin stock
+                    </option>
+                </select>
+
+            </div>
+
+
+            <div class="inventory-products">
+
+                {% for producto in productos_lista %}
+
+                    <article
+                        class="inventory-product"
+                        data-inventory-product
+                        data-search="
+                            {{ producto.nombre }}
+                            {{ producto.codigo_barras }}
+                        "
+                        data-stock="{{ producto.stock }}"
+                        data-minimum="{{ producto.stock_minimo }}"
+                    >
+
+                        <div class="inventory-product__icon">
+                            □
+                        </div>
+
+
+                        <div class="inventory-product__content">
+
+                            <span>
+                                {{ producto.categoria }}
+                            </span>
+
+                            <h3>
+                                {{ producto.nombre }}
+                            </h3>
+
+                            <small>
+                                {{ producto.codigo_barras }}
+                            </small>
+
+                        </div>
+
+
+                        <div class="inventory-product__stock">
+
+                            <span>
+                                Stock actual
+                            </span>
+
+                            <strong>
+                                {{ producto.stock }}
+                            </strong>
+
+                            <small>
+                                Mínimo: {{ producto.stock_minimo }}
+                            </small>
+
+                        </div>
+
+
+                        <div>
+
+                            {% if producto.stock == 0 %}
+
+                                <span class="stock-status stock-status--empty">
+                                    Sin stock
+                                </span>
+
+                            {% elif producto.stock <= producto.stock_minimo %}
+
+                                <span class="stock-status stock-status--low">
+                                    Stock bajo
+                                </span>
+
+                            {% else %}
+
+                                <span class="stock-status stock-status--available">
+                                    Disponible
+                                </span>
+
+                            {% endif %}
+
+                        </div>
+
+                    </article>
+
+                {% endfor %}
+
+            </div>
+
+
+            <div
+                class="inventory-empty"
+                id="inventory-product-empty"
+                hidden
+            >
+                No se encontraron productos.
+            </div>
+
+        </article>
+
+
+        <!-- =============================================
+             MOVIMIENTOS
+        ============================================== -->
+
+        <article class="inventory-panel">
+
+            <div class="inventory-panel__header">
+
+                <div>
+                    <h2>
+                        Últimos movimientos
+                    </h2>
+
+                    <p>
+                        Historial reciente de entradas y salidas.
+                    </p>
+                </div>
+
+            </div>
+
+
+            <div class="movements-list">
+
+                {% for movimiento in movimientos_lista %}
+
+                    <article class="movement-item">
+
+                        <div
+                            class="
+                                movement-icon
+                                movement-icon--{{ movimiento.tipo }}
+                            "
+                        >
+                            {% if movimiento.tipo == "entrada" %}
+                                ↓
+                            {% elif movimiento.tipo == "salida" %}
+                                ↑
+                            {% else %}
+                                ↔
+                            {% endif %}
+                        </div>
+
+
+                        <div class="movement-item__content">
+
+                            <div>
+                                <strong>
+                                    {{ movimiento.producto }}
+                                </strong>
+
+                                <span
+                                    class="
+                                        movement-type
+                                        movement-type--{{ movimiento.tipo }}
+                                    "
+                                >
+                                    {{ movimiento.tipo | capitalize }}
+                                </span>
+                            </div>
+
+                            <p>
+                                {{ movimiento.motivo }}
+                            </p>
+
+                            <small>
+                                {{ movimiento.fecha }}
+                                · {{ movimiento.usuario }}
+                            </small>
+
+                        </div>
+
+
+                        <div class="movement-item__quantity">
+
+                            {% if movimiento.tipo == "entrada" %}
+                                <strong class="quantity-positive">
+                                    +{{ movimiento.cantidad }}
+                                </strong>
+                            {% elif movimiento.tipo == "salida" %}
+                                <strong class="quantity-negative">
+                                    -{{ movimiento.cantidad }}
+                                </strong>
+                            {% else %}
+                                <strong>
+                                    {{ movimiento.stock_nuevo }}
+                                </strong>
+                            {% endif %}
+
+                            <small>
+                                {{ movimiento.stock_anterior }}
+                                →
+                                {{ movimiento.stock_nuevo }}
+                            </small>
+
+                        </div>
+
+                    </article>
+
+                {% endfor %}
+
+            </div>
+
+        </article>
+
+    </section>
+
+
+    <!-- =====================================================
+         MODAL MOVIMIENTO
+    ====================================================== -->
+
+    <dialog
+        class="movement-modal"
+        id="movement-modal"
+    >
+
+        <form
+            method="post"
+            action="/inventario/movimientos/crear"
+            class="movement-modal__dialog"
+            id="movement-form"
+            data-demo-movement-form
+        >
+
+            <div class="movement-modal__header">
+
+                <div>
+                    <span class="modal-eyebrow">
+                        Inventario
+                    </span>
+
+                    <h2>
+                        Registrar movimiento
+                    </h2>
+
+                    <p>
+                        Selecciona un producto y el tipo de operación.
+                    </p>
+                </div>
+
+
+                <button
+                    type="button"
+                    class="modal-close"
+                    data-close-movement-modal
+                >
+                    ×
+                </button>
+
+            </div>
+
+
+            <div class="movement-form">
+
+                <div class="form-field">
+                    <label for="movement-product">
+                        Producto <span>*</span>
+                    </label>
+
+                    <select
+                        id="movement-product"
+                        name="producto_id"
+                        required
+                    >
+                        <option value="">
+                            Seleccionar producto
+                        </option>
+
+                        {% for producto in productos_lista %}
+                            <option
+                                value="{{ producto.id }}"
+                                data-current-stock="{{ producto.stock }}"
+                            >
+                                {{ producto.nombre }}
+                                — Stock: {{ producto.stock }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+
+                <fieldset class="movement-types">
+
+                    <legend>
+                        Tipo de movimiento <span>*</span>
+                    </legend>
+
+
+                    <div class="movement-type-grid">
+
+                        <label class="movement-option">
+                            <input
+                                type="radio"
+                                name="tipo"
+                                value="entrada"
+                                required
+                            >
+
+                            <span>
+                                <strong>Entrada</strong>
+                                <small>Agregar unidades</small>
+                            </span>
+                        </label>
+
+
+                        <label class="movement-option">
+                            <input
+                                type="radio"
+                                name="tipo"
+                                value="salida"
+                                required
+                            >
+
+                            <span>
+                                <strong>Salida</strong>
+                                <small>Retirar unidades</small>
+                            </span>
+                        </label>
+
+
+                        <label class="movement-option">
+                            <input
+                                type="radio"
+                                name="tipo"
+                                value="ajuste"
+                                required
+                            >
+
+                            <span>
+                                <strong>Ajuste</strong>
+                                <small>Corregir stock total</small>
+                            </span>
+                        </label>
+
+                    </div>
+
+                </fieldset>
+
+
+                <div class="form-field">
+                    <label for="movement-quantity">
+                        Cantidad <span>*</span>
+                    </label>
+
+                    <input
+                        id="movement-quantity"
+                        name="cantidad"
+                        type="number"
+                        min="0"
+                        step="1"
+                        required
+                    >
+
+                    <small id="movement-quantity-help">
+                        Ingresa la cantidad del movimiento.
+                    </small>
+                </div>
+
+
+                <div class="stock-preview">
+
+                    <div>
+                        <span>Stock actual</span>
+                        <strong id="current-stock-preview">0</strong>
+                    </div>
+
+                    <span class="stock-preview__arrow">
+                        →
+                    </span>
+
+                    <div>
+                        <span>Stock resultante</span>
+                        <strong id="result-stock-preview">0</strong>
+                    </div>
+
+                </div>
+
+
+                <div class="form-field">
+                    <label for="movement-reason">
+                        Motivo <span>*</span>
+                    </label>
+
+                    <select
+                        id="movement-reason"
+                        name="motivo"
+                        required
+                    >
+                        <option value="">
+                            Seleccionar motivo
+                        </option>
+
+                        <option value="Compra a proveedor">
+                            Compra a proveedor
+                        </option>
+
+                        <option value="Venta">
+                            Venta
+                        </option>
+
+                        <option value="Merma">
+                            Merma
+                        </option>
+
+                        <option value="Producto vencido">
+                            Producto vencido
+                        </option>
+
+                        <option value="Devolución">
+                            Devolución
+                        </option>
+
+                        <option value="Corrección de inventario">
+                            Corrección de inventario
+                        </option>
+
+                        <option value="Otro">
+                            Otro
+                        </option>
+                    </select>
+                </div>
+
+
+                <div class="form-field">
+                    <label for="movement-notes">
+                        Observaciones
+                    </label>
+
+                    <textarea
+                        id="movement-notes"
+                        name="observaciones"
+                        rows="3"
+                    ></textarea>
+                </div>
+
+            </div>
+
+
+            <div class="movement-modal__footer">
+
+                <button
+                    type="button"
+                    class="button button--secondary"
+                    data-close-movement-modal
+                >
+                    Cancelar
+                </button>
+
+                <button
+                    type="submit"
+                    class="button button--primary"
+                >
+                    Registrar movimiento
+                </button>
+
+            </div>
+
+        </form>
+
+    </dialog>
+
+</section>
+
+{% endblock %}
+
+
+{% block extra_js %}
+<script
+    src="{{ url_for('static', path='js/inventario.js') }}"
+    defer
+></script>
+{% endblock %}

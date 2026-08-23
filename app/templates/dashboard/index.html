@@ -1,0 +1,797 @@
+{% extends "base.html" %}
+
+
+{% block title %}
+Dashboard | Mabri POS
+{% endblock %}
+
+
+{% block extra_css %}
+<link
+    rel="stylesheet"
+    href="{{ url_for('static', path='/css/dashboard.css') }}"
+>
+{% endblock %}
+
+
+{% block content %}
+
+{% set caja_actual = caja | default(None) %}
+{% set resumen = resumen_dia | default({}) %}
+{% set pagos = metodos_pago | default({}) %}
+{% set total_pagos = total_metodos_pago | default(0) %}
+{% set stock_bajo = productos_stock_bajo | default([]) %}
+{% set ventas = ventas_recientes | default([]) %}
+
+<main class="dashboard-page">
+
+    <!-- =====================================================
+         ENCABEZADO
+    ====================================================== -->
+
+    <header class="dashboard-header">
+
+        <div>
+            <span class="dashboard-header__date">
+                {{ fecha_actual | default("Fecha no disponible") }}
+            </span>
+
+            <h1>
+                {{ saludo | default("Bienvenido") }},
+                {{ usuario.nombre if usuario else "Usuario" }}
+            </h1>
+
+            <p>
+                Revisa el estado de la caja, las ventas del día,
+                los métodos de pago y las alertas de inventario.
+            </p>
+        </div>
+
+        <div class="dashboard-header__actions">
+            <a
+                href="/caja"
+                class="button button--primary button--large"
+            >
+                <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    aria-hidden="true"
+                >
+                    <path d="M4 6h16v12H4z"></path>
+                    <path d="M8 10h8"></path>
+                    <path d="M8 14h4"></path>
+                </svg>
+
+                Ir a caja
+            </a>
+        </div>
+
+    </header>
+
+
+    <!-- =====================================================
+         MENSAJES
+    ====================================================== -->
+
+    {% if mensaje %}
+        <div class="alert alert--success">
+            {{ mensaje }}
+        </div>
+    {% endif %}
+
+    {% if error %}
+        <div class="alert alert--error">
+            {{ error }}
+        </div>
+    {% endif %}
+
+
+    <!-- =====================================================
+         ESTADO DE CAJA
+    ====================================================== -->
+
+    <section
+        class="
+            register-status
+            {% if caja_actual and caja_actual.estado == 'abierta' %}
+                register-status--open
+            {% else %}
+                register-status--closed
+            {% endif %}
+        "
+    >
+
+        <div class="register-status__main">
+
+            <div class="register-status__icon">
+                <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    aria-hidden="true"
+                >
+                    <path d="M5 11h14v9H5z"></path>
+                    <path d="M8 11V8a4 4 0 0 1 8 0v3"></path>
+                </svg>
+            </div>
+
+            <div>
+
+                <div class="register-status__badges">
+
+                    {% if caja_actual and caja_actual.estado == "abierta" %}
+                        <span class="badge badge--success">
+                            Caja abierta
+                        </span>
+                    {% else %}
+                        <span class="badge badge--neutral">
+                            Caja cerrada
+                        </span>
+                    {% endif %}
+
+                    {% if caja_actual and caja_actual.turno %}
+                        <span class="badge badge--neutral">
+                            Turno {{ caja_actual.turno }}
+                        </span>
+                    {% endif %}
+
+                </div>
+
+                {% if caja_actual and caja_actual.estado == "abierta" %}
+
+                    <h2>
+                        Caja operativa
+                    </h2>
+
+                    <p>
+                        Apertura a las
+                        {{ caja_actual.hora_apertura | default("Sin información") }}
+                        por
+                        {{ caja_actual.usuario_nombre | default("Usuario") }}.
+                    </p>
+
+                {% else %}
+
+                    <h2>
+                        No existe una caja abierta
+                    </h2>
+
+                    <p>
+                        Abre una caja para comenzar a registrar ventas.
+                    </p>
+
+                {% endif %}
+
+            </div>
+
+        </div>
+
+
+        <div class="register-status__metrics">
+
+            {% if caja_actual and caja_actual.estado == "abierta" %}
+
+                <div>
+                    <span>Ventas del turno</span>
+
+                    <strong>
+                        {{ caja_actual.cantidad_ventas | default(0) }}
+                    </strong>
+                </div>
+
+                <div>
+                    <span>Total del turno</span>
+
+                    <strong>
+                        ${{ "{:,.0f}".format(
+                            caja_actual.total_ventas | default(0)
+                        ).replace(",", ".") }}
+                    </strong>
+                </div>
+
+                <a
+                    href="/caja"
+                    class="button button--secondary"
+                >
+                    Continuar vendiendo
+                </a>
+
+            {% else %}
+
+                <a
+                    href="/caja"
+                    class="button button--primary"
+                >
+                    Abrir caja
+                </a>
+
+            {% endif %}
+
+        </div>
+
+    </section>
+
+
+    <!-- =====================================================
+         INDICADORES
+    ====================================================== -->
+
+    <section class="dashboard-section">
+
+        <div class="section-heading">
+
+            <div>
+                <h2>Resumen del día</h2>
+
+                <p>
+                    Indicadores principales de la operación.
+                </p>
+            </div>
+
+        </div>
+
+
+        <div class="stats-grid">
+
+            <article class="stat-card stat-card--featured">
+
+                <div class="stat-card__heading">
+                    <span>Total vendido</span>
+
+                    <div class="stat-card__icon">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            aria-hidden="true"
+                        >
+                            <path d="M4 19V9"></path>
+                            <path d="M10 19V5"></path>
+                            <path d="M16 19v-7"></path>
+                            <path d="M22 19H2"></path>
+                        </svg>
+                    </div>
+                </div>
+
+                <strong class="stat-card__value">
+                    ${{ "{:,.0f}".format(
+                        resumen.get("total_ventas", 0)
+                    ).replace(",", ".") }}
+                </strong>
+
+                <small>
+                    Ventas acumuladas durante la jornada.
+                </small>
+
+            </article>
+
+
+            <article class="stat-card">
+
+                <div class="stat-card__heading">
+                    <span>Ventas realizadas</span>
+
+                    <div class="stat-card__icon">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            aria-hidden="true"
+                        >
+                            <path d="M6 2h12v20l-6-3-6 3z"></path>
+                        </svg>
+                    </div>
+                </div>
+
+                <strong class="stat-card__value">
+                    {{ resumen.get("cantidad_ventas", 0) }}
+                </strong>
+
+                <small>
+                    Operaciones completadas durante el día.
+                </small>
+
+            </article>
+
+
+            <article class="stat-card">
+
+                <div class="stat-card__heading">
+                    <span>Productos vendidos</span>
+
+                    <div class="stat-card__icon">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            aria-hidden="true"
+                        >
+                            <path d="M3 7l9-4 9 4-9 4z"></path>
+                            <path d="M3 7v10l9 4 9-4V7"></path>
+                            <path d="M12 11v10"></path>
+                        </svg>
+                    </div>
+                </div>
+
+                <strong class="stat-card__value">
+                    {{ resumen.get("productos_vendidos", 0) }}
+                </strong>
+
+                <small>
+                    Unidades descontadas del inventario.
+                </small>
+
+            </article>
+
+
+            <article class="stat-card stat-card--warning">
+
+                <div class="stat-card__heading">
+                    <span>Alertas de stock</span>
+
+                    <div class="stat-card__icon">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            aria-hidden="true"
+                        >
+                            <path d="M12 9v4"></path>
+                            <path d="M12 17h.01"></path>
+                            <path
+                                d="M10.3 3.5L2.4 17.2A2 2 0 0 0 4.1 20h15.8a2 2 0 0 0 1.7-2.8L13.7 3.5a2 2 0 0 0-3.4 0z"
+                            ></path>
+                        </svg>
+                    </div>
+                </div>
+
+                <strong class="stat-card__value">
+                    {{ stock_bajo | length }}
+                </strong>
+
+                <small>
+                    Productos bajo su existencia mínima.
+                </small>
+
+            </article>
+
+        </div>
+
+    </section>
+
+
+    <!-- =====================================================
+         ACCIONES RÁPIDAS
+    ====================================================== -->
+
+    <section class="dashboard-section">
+
+        <div class="section-heading">
+
+            <div>
+                <h2>Acciones rápidas</h2>
+
+                <p>
+                    Accede a las operaciones principales.
+                </p>
+            </div>
+
+        </div>
+
+
+        <div class="quick-actions">
+
+            <a
+                href="/caja"
+                class="quick-action quick-action--primary"
+            >
+                <div class="quick-action__icon">
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        aria-hidden="true"
+                    >
+                        <path d="M4 6h16v12H4z"></path>
+                        <path d="M8 10h8"></path>
+                    </svg>
+                </div>
+
+                <div>
+                    <strong>Caja</strong>
+                    <span>Registrar una nueva venta</span>
+                </div>
+
+                <span class="quick-action__arrow">→</span>
+            </a>
+
+
+            <a href="/productos" class="quick-action">
+
+                <div class="quick-action__icon">
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        aria-hidden="true"
+                    >
+                        <path d="M3 7l9-4 9 4-9 4z"></path>
+                        <path d="M3 7v10l9 4 9-4V7"></path>
+                    </svg>
+                </div>
+
+                <div>
+                    <strong>Productos</strong>
+                    <span>Administrar el catálogo</span>
+                </div>
+
+                <span class="quick-action__arrow">→</span>
+            </a>
+
+
+            <a href="/inventario" class="quick-action">
+
+                <div class="quick-action__icon">
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        aria-hidden="true"
+                    >
+                        <path d="M4 4h16v16H4z"></path>
+                        <path d="M4 9h16"></path>
+                        <path d="M9 9v11"></path>
+                    </svg>
+                </div>
+
+                <div>
+                    <strong>Inventario</strong>
+                    <span>Revisar las existencias</span>
+                </div>
+
+                <span class="quick-action__arrow">→</span>
+            </a>
+
+
+            <a href="/ventas" class="quick-action">
+
+                <div class="quick-action__icon">
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        aria-hidden="true"
+                    >
+                        <path d="M6 2h12v20l-6-3-6 3z"></path>
+                    </svg>
+                </div>
+
+                <div>
+                    <strong>Ventas</strong>
+                    <span>Consultar el historial</span>
+                </div>
+
+                <span class="quick-action__arrow">→</span>
+            </a>
+
+        </div>
+
+    </section>
+
+
+    <!-- =====================================================
+         PAGOS Y STOCK
+    ====================================================== -->
+
+    <section class="dashboard-content-grid">
+
+        <!-- MÉTODOS DE PAGO -->
+
+        <article class="dashboard-card">
+
+            <div class="section-heading section-heading--compact">
+
+                <div>
+                    <h2>Métodos de pago</h2>
+
+                    <p>
+                        Distribución de las ventas del día.
+                    </p>
+                </div>
+
+            </div>
+
+
+            {% if pagos %}
+
+                <div class="payment-list">
+
+                    {% for metodo, monto in pagos.items() %}
+
+                        {% if total_pagos > 0 %}
+                            {% set porcentaje = monto * 100 / total_pagos %}
+                        {% else %}
+                            {% set porcentaje = 0 %}
+                        {% endif %}
+
+                        <div class="payment-item">
+
+                            <div class="payment-item__heading">
+
+                                <div>
+                                    <span
+                                        class="
+                                            payment-item__dot
+                                            {% if metodo == 'efectivo' %}
+                                                payment-item__dot--cash
+                                            {% elif metodo == 'debito' %}
+                                                payment-item__dot--debit
+                                            {% elif metodo == 'credito' %}
+                                                payment-item__dot--credit
+                                            {% else %}
+                                                payment-item__dot--transfer
+                                            {% endif %}
+                                        "
+                                    ></span>
+
+                                    <span>
+                                        {{ metodo | capitalize }}
+                                    </span>
+                                </div>
+
+                                <strong>
+                                    ${{ "{:,.0f}".format(
+                                        monto
+                                    ).replace(",", ".") }}
+                                </strong>
+
+                            </div>
+
+                            <div class="payment-item__progress">
+                                <span
+                                    style="width: {{ porcentaje | round(1) }}%;"
+                                ></span>
+                            </div>
+
+                            <small>
+                                {{ porcentaje | round(1) }}% del total
+                            </small>
+
+                        </div>
+
+                    {% endfor %}
+
+                </div>
+
+            {% else %}
+
+                <div class="empty-state">
+
+                    <div>✓</div>
+
+                    <h3>Sin pagos registrados</h3>
+
+                    <p>
+                        Todavía no existen ventas durante la jornada.
+                    </p>
+
+                </div>
+
+            {% endif %}
+
+        </article>
+
+
+        <!-- STOCK BAJO -->
+
+        <article class="dashboard-card">
+
+            <div class="section-heading section-heading--compact">
+
+                <div>
+                    <h2>Productos con stock bajo</h2>
+
+                    <p>
+                        Productos que requieren reposición.
+                    </p>
+                </div>
+
+                <a href="/inventario" class="text-link">
+                    Ver inventario
+                </a>
+
+            </div>
+
+
+            {% if stock_bajo %}
+
+                <div class="low-stock-list">
+
+                    {% for producto in stock_bajo %}
+
+                        <div class="low-stock-item">
+
+                            <div class="low-stock-item__main">
+
+                                <div class="low-stock-item__icon">
+                                    <svg
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        stroke-width="2"
+                                        aria-hidden="true"
+                                    >
+                                        <path d="M12 9v4"></path>
+                                        <path d="M12 17h.01"></path>
+                                        <path
+                                            d="M10.3 3.5L2.4 17.2A2 2 0 0 0 4.1 20h15.8a2 2 0 0 0 1.7-2.8L13.7 3.5a2 2 0 0 0-3.4 0z"
+                                        ></path>
+                                    </svg>
+                                </div>
+
+                                <div>
+                                    <strong>
+                                        {{ producto.nombre }}
+                                    </strong>
+
+                                    <span>
+                                        Mínimo recomendado:
+                                        {{ producto.stock_minimo }}
+                                    </span>
+                                </div>
+
+                            </div>
+
+                            <div class="low-stock-item__amount">
+                                <strong>
+                                    {{ producto.stock }}
+                                </strong>
+
+                                <span>unidades</span>
+                            </div>
+
+                        </div>
+
+                    {% endfor %}
+
+                </div>
+
+            {% else %}
+
+                <div class="empty-state">
+
+                    <div>✓</div>
+
+                    <h3>Inventario en buen estado</h3>
+
+                    <p>
+                        No existen productos con stock bajo.
+                    </p>
+
+                </div>
+
+            {% endif %}
+
+        </article>
+
+    </section>
+
+
+    <!-- =====================================================
+         VENTAS RECIENTES
+    ====================================================== -->
+
+    <section class="dashboard-card recent-sales">
+
+        <div class="section-heading section-heading--compact">
+
+            <div>
+                <h2>Ventas recientes</h2>
+
+                <p>
+                    Últimas operaciones registradas.
+                </p>
+            </div>
+
+            <a href="/ventas" class="text-link">
+                Ver todas
+            </a>
+
+        </div>
+
+
+        {% if ventas %}
+
+            <div class="table-wrapper">
+
+                <table class="dashboard-table">
+
+                    <thead>
+                        <tr>
+                            <th>Venta</th>
+                            <th>Hora</th>
+                            <th>Productos</th>
+                            <th>Método de pago</th>
+                            <th class="table-money">Total</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for venta in ventas %}
+
+                            <tr>
+                                <td>
+                                    {{ venta.numero | default("#" ~ venta.id) }}
+                                </td>
+
+                                <td>
+                                    {{ venta.hora }}
+                                </td>
+
+                                <td>
+                                    {{ venta.cantidad_productos | default(0) }}
+                                </td>
+
+                                <td>
+                                    <span class="badge badge--neutral">
+                                        {{ venta.metodo_pago }}
+                                    </span>
+                                </td>
+
+                                <td class="table-money">
+                                    <strong>
+                                        ${{ "{:,.0f}".format(
+                                            venta.total
+                                        ).replace(",", ".") }}
+                                    </strong>
+                                </td>
+                            </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        {% else %}
+
+            <div class="empty-state empty-state--large">
+
+                <div>✓</div>
+
+                <h3>No hay ventas registradas</h3>
+
+                <p>
+                    Las nuevas ventas aparecerán en este listado.
+                </p>
+
+                <a
+                    href="/caja"
+                    class="button button--primary"
+                >
+                    Registrar venta
+                </a>
+
+            </div>
+
+        {% endif %}
+
+    </section>
+
+</main>
+
+{% endblock %}

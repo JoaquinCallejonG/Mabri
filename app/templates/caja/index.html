@@ -1,0 +1,982 @@
+{% extends "base.html" %}
+
+{% block title %}
+Caja | Mabri POS
+{% endblock %}
+
+{% block extra_css %}
+
+<link
+    rel="stylesheet"
+    href="{{ url_for('static', path='css/caja.css') }}"
+>
+{% endblock %}
+
+{% block content %}
+
+{% set caja_actual = caja | default(None) %}
+{% set productos_lista = productos | default([]) %}
+{% set detalle_venta = venta_actual | default([]) %}
+{% set resumen = resumen_caja | default({}) %}
+
+<section class="pos-page">
+
+
+<!-- =====================================================
+     MENSAJES
+====================================================== -->
+
+{% if mensaje %}
+    <div class="alert alert-success">
+        {{ mensaje }}
+    </div>
+{% endif %}
+
+{% if error %}
+    <div class="alert alert-error">
+        {{ error }}
+    </div>
+{% endif %}
+
+
+<!-- =====================================================
+     CAJA CERRADA
+====================================================== -->
+
+{% if not caja_actual or caja_actual.estado != "abierta" %}
+
+    <section class="closed-register">
+
+        <div class="closed-register__icon">
+
+            <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+            >
+                <rect
+                    x="5"
+                    y="11"
+                    width="14"
+                    height="9"
+                ></rect>
+
+                <path d="M8 11V8a4 4 0 0 1 8 0v3"></path>
+            </svg>
+
+        </div>
+
+        <span class="status-badge status-badge--closed">
+            Caja cerrada
+        </span>
+
+        <h1>
+            Abrir caja
+        </h1>
+
+        <p>
+            Ingresa el monto inicial y selecciona el turno
+            para comenzar a registrar ventas.
+        </p>
+
+
+        <form
+            method="post"
+            action="/caja/abrir"
+            class="opening-form"
+        >
+
+            <div class="form-field">
+
+                <label for="turno">
+                    Turno <span>*</span>
+                </label>
+
+                <select
+                    id="turno"
+                    name="turno"
+                    required
+                >
+                    <option value="">
+                        Seleccionar turno
+                    </option>
+
+                    <option value="mediodia">
+                        Mediodía
+                    </option>
+
+                    <option value="noche">
+                        Noche
+                    </option>
+                </select>
+
+            </div>
+
+
+            <div class="form-field">
+
+                <label for="monto_apertura">
+                    Monto inicial <span>*</span>
+                </label>
+
+                <div class="money-input money-input--large">
+
+                    <span>$</span>
+
+                    <input
+                        id="monto_apertura"
+                        name="monto_apertura"
+                        type="number"
+                        min="0"
+                        step="1"
+                        placeholder="Ejemplo: 50000"
+                        required
+                    >
+
+                </div>
+
+                <small>
+                    Registra el efectivo disponible al comenzar
+                    el turno.
+                </small>
+
+            </div>
+
+
+            <button
+                type="submit"
+                class="button button--primary button--large"
+            >
+                Abrir caja
+            </button>
+
+        </form>
+
+    </section>
+
+
+<!-- =====================================================
+     CAJA ABIERTA
+====================================================== -->
+
+{% else %}
+
+    <!-- =================================================
+         ENCABEZADO DEL TURNO
+    ================================================== -->
+
+    <header class="register-header">
+
+        <div>
+
+            <div class="register-header__status-row">
+
+                <span class="status-badge status-badge--open">
+                    Caja abierta
+                </span>
+
+                <span class="register-header__shift">
+                    Turno
+                    {{ caja_actual.turno | default("actual") }}
+                </span>
+
+            </div>
+
+            <h1>
+                Punto de venta
+            </h1>
+
+            <p>
+                Apertura:
+                {{ caja_actual.fecha_apertura | default("Sin información") }}
+
+                · Cajero:
+                {{ caja_actual.cajero | default(
+                    usuario.nombre if usuario else "Usuario"
+                ) }}
+            </p>
+
+        </div>
+
+
+        <div class="register-header__actions">
+
+            <div class="shift-metric">
+
+                <span>
+                    Ventas
+                </span>
+
+                <strong>
+                    {{ resumen.get(
+                        "cantidad_ventas",
+                        caja_actual.cantidad_ventas | default(0)
+                    ) }}
+                </strong>
+
+            </div>
+
+
+            <div class="shift-metric shift-metric--money">
+
+                <span>
+                    Total vendido
+                </span>
+
+                <strong>
+                    ${{ "{:,.0f}".format(
+                        resumen.get(
+                            "total_vendido",
+                            caja_actual.total_vendido | default(0)
+                        )
+                    ).replace(",", ".") }}
+                </strong>
+
+            </div>
+
+
+            <button
+                type="button"
+                class="button button--danger-outline"
+                data-open-close-modal
+            >
+                Cerrar caja
+            </button>
+
+        </div>
+
+    </header>
+
+
+    <!-- =================================================
+         ZONA PRINCIPAL
+    ================================================== -->
+
+    <section class="pos-layout">
+
+
+        <!-- =============================================
+             CATÁLOGO DE PRODUCTOS
+        ============================================== -->
+
+        <article class="pos-panel product-panel">
+
+            <div class="panel-heading">
+
+                <div>
+
+                    <span class="panel-step">
+                        1
+                    </span>
+
+                    <div>
+                        <h2>
+                            Seleccionar productos
+                        </h2>
+
+                        <p>
+                            Busca por nombre o código de barras.
+                        </p>
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- Campo preparado para lector de código -->
+
+            <div class="barcode-field">
+
+                <label for="codigo-barras">
+                    Código de barras
+                </label>
+
+                <div class="barcode-field__control">
+
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        aria-hidden="true"
+                    >
+                        <path d="M3 5v14"></path>
+                        <path d="M7 5v14"></path>
+                        <path d="M11 5v14"></path>
+                        <path d="M16 5v14"></path>
+                        <path d="M21 5v14"></path>
+                    </svg>
+
+                    <input
+                        id="codigo-barras"
+                        name="codigo_barras"
+                        type="text"
+                        placeholder="Escanea o escribe el código"
+                        autocomplete="off"
+                    >
+
+                </div>
+
+            </div>
+
+
+            <!-- Buscador manual -->
+
+            <div class="product-search">
+
+                <label for="buscador-productos">
+                    Buscar producto
+                </label>
+
+                <div class="product-search__control">
+
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        aria-hidden="true"
+                    >
+                        <circle cx="11" cy="11" r="7"></circle>
+                        <path d="M20 20l-4-4"></path>
+                    </svg>
+
+                    <input
+                        id="buscador-productos"
+                        type="search"
+                        placeholder="Nombre, código o categoría"
+                        autocomplete="off"
+                    >
+
+                </div>
+
+            </div>
+
+
+            <div class="product-results-heading">
+
+                <h3>
+                    Productos disponibles
+                </h3>
+
+                <span>
+                    {{ productos_lista | length }} resultados
+                </span>
+
+            </div>
+
+
+            {% if productos_lista %}
+
+                <div
+                    class="product-grid"
+                    id="lista-productos"
+                >
+
+                    {% for producto in productos_lista %}
+
+                        <article
+                            class="product-card"
+                            data-product-name="{{ producto.nombre | lower }}"
+                            data-product-code="{{ producto.codigo_barras | default('') }}"
+                        >
+
+                            <div class="product-card__content">
+
+                                <span class="product-card__code">
+                                    {{ producto.codigo_barras | default("Sin código") }}
+                                </span>
+
+                                <h4>
+                                    {{ producto.nombre }}
+                                </h4>
+
+
+                                <div class="product-card__footer">
+
+                                    <div>
+
+                                        <strong>
+                                            ${{ "{:,.0f}".format(
+                                                producto.precio
+                                            ).replace(",", ".") }}
+                                        </strong>
+
+                                        <span
+                                            class="
+                                                stock-label
+                                                {% if producto.stock <= 5 %}
+                                                    stock-label--low
+                                                {% endif %}
+                                            "
+                                        >
+                                            Stock:
+                                            {{ producto.stock }}
+                                        </span>
+
+                                    </div>
+
+
+                                    <button
+                                        type="button"
+                                        class="add-product-button"
+                                        data-add-product
+                                        data-product-id="{{ producto.id }}"
+                                        {% if producto.stock <= 0 %}
+                                            disabled
+                                        {% endif %}
+                                    >
+                                        <svg
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            stroke-width="2"
+                                            aria-hidden="true"
+                                        >
+                                            <path d="M12 5v14"></path>
+                                            <path d="M5 12h14"></path>
+                                        </svg>
+
+                                        Agregar
+                                    </button>
+
+                                </div>
+
+                            </div>
+
+                        </article>
+
+                    {% endfor %}
+
+                </div>
+
+            {% else %}
+
+                <div class="product-grid">
+
+                    <div class="empty-products">
+
+                        <h3>
+                            No existen productos disponibles
+                        </h3>
+
+                        <p>
+                            Agrega productos al catálogo para comenzar.
+                        </p>
+
+                    </div>
+
+                </div>
+
+            {% endif %}
+
+        </article>
+
+
+        <!-- =============================================
+             VENTA ACTUAL
+        ============================================== -->
+
+        <aside class="pos-panel sale-panel">
+
+            <div
+                class="panel-heading"
+                style="padding: 20px 20px 0;"
+            >
+
+                <div>
+
+                    <span class="panel-step">
+                        2
+                    </span>
+
+                    <div>
+                        <h2>
+                            Venta actual
+                        </h2>
+
+                        <p>
+                            {{ detalle_venta | length }} productos agregados.
+                        </p>
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            {% if detalle_venta %}
+
+                <div class="sale-items">
+
+                    {% for item in detalle_venta %}
+
+                        <div class="sale-item">
+
+                            <div>
+
+                                <h3 class="sale-item__name">
+                                    {{ item.nombre }}
+                                </h3>
+
+                                <span class="sale-item__price">
+                                    ${{ "{:,.0f}".format(
+                                        item.precio_unitario
+                                    ).replace(",", ".") }}
+                                    por unidad
+                                </span>
+
+                                <button
+                                    type="button"
+                                    class="remove-item-button"
+                                    data-remove-item="{{ item.id }}"
+                                >
+                                    Eliminar
+                                </button>
+
+                            </div>
+
+
+                            <div class="sale-item__right">
+
+                                <strong class="sale-item__subtotal">
+                                    ${{ "{:,.0f}".format(
+                                        item.subtotal
+                                    ).replace(",", ".") }}
+                                </strong>
+
+
+                                <div class="quantity-control">
+
+                                    <button
+                                        type="button"
+                                        aria-label="Disminuir cantidad"
+                                        data-decrease-item="{{ item.id }}"
+                                    >
+                                        −
+                                    </button>
+
+                                    <span>
+                                        {{ item.cantidad }}
+                                    </span>
+
+                                    <button
+                                        type="button"
+                                        aria-label="Aumentar cantidad"
+                                        data-increase-item="{{ item.id }}"
+                                    >
+                                        +
+                                    </button>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                    {% endfor %}
+
+                </div>
+
+
+                <!-- RESUMEN -->
+
+                <div class="sale-summary">
+
+                    <div class="summary-row">
+
+                        <span>
+                            Neto
+                        </span>
+
+                        <strong>
+                            ${{ "{:,.0f}".format(
+                                resumen.get("neto", 0)
+                            ).replace(",", ".") }}
+                        </strong>
+
+                    </div>
+
+
+                    <div class="summary-row">
+
+                        <span>
+                            IVA
+                        </span>
+
+                        <strong>
+                            ${{ "{:,.0f}".format(
+                                resumen.get("iva", 0)
+                            ).replace(",", ".") }}
+                        </strong>
+
+                    </div>
+
+
+                    <div class="summary-total">
+
+                        <span>
+                            Total
+                        </span>
+
+                        <strong>
+                            ${{ "{:,.0f}".format(
+                                resumen.get("total", 0)
+                            ).replace(",", ".") }}
+                        </strong>
+
+                    </div>
+
+                </div>
+
+
+                <!-- FORMULARIO DE PAGO -->
+
+                <form
+                    method="post"
+                    action="/caja/ventas"
+                >
+
+                    <fieldset class="payment-methods">
+
+                        <legend>
+
+                            <span class="panel-step">
+                                3
+                            </span>
+
+                            Método de pago
+
+                        </legend>
+
+
+                        <div class="payment-method-grid">
+
+                            <label class="payment-option">
+
+                                <input
+                                    id="metodo_pago_efectivo"
+                                    type="radio"
+                                    name="metodo_pago"
+                                    value="efectivo"
+                                    required
+                                >
+
+                                <span class="payment-option__content">
+                                    <strong>Efectivo</strong>
+                                    <small>Pago en caja</small>
+                                </span>
+
+                            </label>
+
+
+                            <label class="payment-option">
+
+                                <input
+                                    id="metodo_pago_debito"
+                                    type="radio"
+                                    name="metodo_pago"
+                                    value="debito"
+                                    required
+                                >
+
+                                <span class="payment-option__content">
+                                    <strong>Débito</strong>
+                                    <small>Tarjeta bancaria</small>
+                                </span>
+
+                            </label>
+
+
+                            <label class="payment-option">
+
+                                <input
+                                    id="metodo_pago_credito"
+                                    type="radio"
+                                    name="metodo_pago"
+                                    value="credito"
+                                    required
+                                >
+
+                                <span class="payment-option__content">
+                                    <strong>Crédito</strong>
+                                    <small>Tarjeta bancaria</small>
+                                </span>
+
+                            </label>
+
+
+                            <label class="payment-option">
+
+                                <input
+                                    id="metodo_pago_transferencia"
+                                    type="radio"
+                                    name="metodo_pago"
+                                    value="transferencia"
+                                    required
+                                >
+
+                                <span class="payment-option__content">
+                                    <strong>Transferencia</strong>
+                                    <small>Pago electrónico</small>
+                                </span>
+
+                            </label>
+
+                        </div>
+
+                    </fieldset>
+
+
+                    <div
+                        class="cash-payment"
+                        data-cash-payment
+                        hidden
+                    >
+
+                        <div class="form-field">
+
+                            <label for="monto_recibido">
+                                Monto recibido
+                            </label>
+
+                            <div class="money-input">
+
+                                <span>$</span>
+
+                                <input
+                                    id="monto_recibido"
+                                    name="monto_recibido"
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                >
+
+                            </div>
+
+                        </div>
+
+
+                        <div class="change-display">
+
+                            <span>
+                                Vuelto
+                            </span>
+
+                            <strong id="monto-vuelto">
+                                $0
+                            </strong>
+
+                        </div>
+
+                    </div>
+
+
+                    <button
+                        type="submit"
+                        class="charge-button"
+                    >
+                        <span>
+                            Confirmar venta
+                        </span>
+
+                        <strong>
+                            ${{ "{:,.0f}".format(
+                                resumen.get("total", 0)
+                            ).replace(",", ".") }}
+                        </strong>
+                    </button>
+
+                </form>
+
+
+            {% else %}
+
+                <div class="sale-items">
+
+                    <div class="empty-sale">
+
+                        <div>
+
+                            <svg
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                aria-hidden="true"
+                            >
+                                <path d="M6 2h12v20l-6-3-6 3z"></path>
+                            </svg>
+
+                        </div>
+
+                        <h3>
+                            Venta vacía
+                        </h3>
+
+                        <p>
+                            Selecciona productos para comenzar.
+                        </p>
+
+                    </div>
+
+                </div>
+
+
+                <div class="sale-summary">
+
+                    <div class="summary-row">
+                        <span>Neto</span>
+                        <strong>$0</strong>
+                    </div>
+
+                    <div class="summary-row">
+                        <span>IVA</span>
+                        <strong>$0</strong>
+                    </div>
+
+                    <div class="summary-total">
+                        <span>Total</span>
+                        <strong>$0</strong>
+                    </div>
+
+                </div>
+
+
+                <button
+                    type="button"
+                    class="charge-button"
+                    disabled
+                >
+                    <span>
+                        Confirmar venta
+                    </span>
+
+                    <strong>
+                        $0
+                    </strong>
+                </button>
+
+            {% endif %}
+
+        </aside>
+
+    </section>
+
+
+    <!-- =================================================
+         MODAL DE CIERRE
+    ================================================== -->
+
+    <dialog
+        class="modal"
+        id="modal-cierre-caja"
+    >
+
+        <form
+            method="post"
+            action="/caja/cerrar"
+            class="modal__dialog"
+        >
+
+            <div class="modal__header">
+
+                <div>
+
+                    <span class="status-badge status-badge--warning">
+                        Finalizar turno
+                    </span>
+
+                    <h2>
+                        Cerrar caja
+                    </h2>
+
+                    <p>
+                        Ingresa el efectivo contado antes de cerrar.
+                    </p>
+
+                </div>
+
+
+                <button
+                    type="button"
+                    class="modal__close"
+                    data-close-close-modal
+                    aria-label="Cerrar modal"
+                >
+                    ×
+                </button>
+
+            </div>
+
+
+            <div class="cash-count">
+
+                <div class="form-field">
+
+                    <label for="monto_cierre">
+                        Efectivo contado <span>*</span>
+                    </label>
+
+                    <div class="money-input money-input--large">
+
+                        <span>$</span>
+
+                        <input
+                            id="monto_cierre"
+                            name="monto_cierre"
+                            type="number"
+                            min="0"
+                            step="1"
+                            placeholder="Ingresa el efectivo disponible"
+                            required
+                        >
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <div class="modal__footer">
+
+                <button
+                    type="button"
+                    class="button button--secondary"
+                    data-close-close-modal
+                >
+                    Cancelar
+                </button>
+
+                <button
+                    type="submit"
+                    class="button button--danger"
+                >
+                    Confirmar cierre
+                </button>
+
+            </div>
+
+        </form>
+
+    </dialog>
+
+{% endif %}
+
+
+</section>
+
+{% endblock %}
+
+{% block extra_js %}
+
+<script
+    src="{{ url_for('static', path='js/caja.js') }}"
+    defer
+></script>
+
+{% endblock %}

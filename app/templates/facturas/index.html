@@ -1,0 +1,780 @@
+{% extends "base.html" %}
+
+
+{% block title %}
+Facturas | Mabri POS
+{% endblock %}
+
+
+{% block extra_css %}
+<link
+    rel="stylesheet"
+    href="{{ url_for('static', path='css/facturas.css') }}"
+>
+{% endblock %}
+
+
+{% block content %}
+
+{% set facturas_lista = facturas | default([]) %}
+{% set resumen_facturas = resumen | default({}) %}
+
+
+<section class="invoices-page">
+
+
+    <!-- =====================================================
+         ENCABEZADO
+    ====================================================== -->
+
+    <header class="invoices-header">
+
+        <div>
+            <p class="invoices-eyebrow">
+                Compras y proveedores
+            </p>
+
+            <h1>
+                Facturas
+            </h1>
+
+            <p>
+                Registra facturas, controla sus montos y revisa
+                los documentos pendientes de pago.
+            </p>
+        </div>
+
+
+        <button
+            type="button"
+            class="button button--primary button--large"
+            data-open-invoice-modal
+        >
+            <span class="button__icon">+</span>
+            Registrar factura
+        </button>
+
+    </header>
+
+
+    <!-- =====================================================
+         MENSAJES
+    ====================================================== -->
+
+    {% if mensaje %}
+        <div class="page-alert page-alert--success">
+            {{ mensaje }}
+        </div>
+    {% endif %}
+
+    {% if error %}
+        <div class="page-alert page-alert--error">
+            {{ error }}
+        </div>
+    {% endif %}
+
+
+    <!-- =====================================================
+         INDICADORES
+    ====================================================== -->
+
+    <section class="invoice-stats">
+
+        <article class="invoice-stat">
+            <span>Facturas registradas</span>
+
+            <strong>
+                {{ resumen_facturas.get("cantidad_facturas", 0) }}
+            </strong>
+
+            <small>
+                Documentos ingresados
+            </small>
+        </article>
+
+
+        <article class="invoice-stat">
+            <span>Monto neto</span>
+
+            <strong>
+                ${{ "{:,.0f}".format(
+                    resumen_facturas.get("total_neto", 0)
+                ).replace(",", ".") }}
+            </strong>
+
+            <small>
+                Total antes de IVA
+            </small>
+        </article>
+
+
+        <article class="invoice-stat">
+            <span>IVA registrado</span>
+
+            <strong>
+                ${{ "{:,.0f}".format(
+                    resumen_facturas.get("total_iva", 0)
+                ).replace(",", ".") }}
+            </strong>
+
+            <small>
+                Impuesto acumulado
+            </small>
+        </article>
+
+
+        <article class="invoice-stat invoice-stat--highlight">
+            <span>Total facturado</span>
+
+            <strong>
+                ${{ "{:,.0f}".format(
+                    resumen_facturas.get("total_facturado", 0)
+                ).replace(",", ".") }}
+            </strong>
+
+            <small>
+                Neto más IVA
+            </small>
+        </article>
+
+    </section>
+
+
+    <!-- =====================================================
+         LISTADO
+    ====================================================== -->
+
+    <section class="invoices-panel">
+
+        <div class="invoices-toolbar">
+
+            <div class="invoices-search">
+                <span aria-hidden="true">⌕</span>
+
+                <input
+                    id="invoice-search"
+                    type="search"
+                    placeholder="Buscar proveedor, RUT o número de factura"
+                    autocomplete="off"
+                >
+            </div>
+
+
+            <select
+                id="invoice-status-filter"
+                class="invoices-filter"
+            >
+                <option value="">
+                    Todos los estados
+                </option>
+
+                <option value="pendiente">
+                    Pendientes
+                </option>
+
+                <option value="pagada">
+                    Pagadas
+                </option>
+
+                <option value="vencida">
+                    Vencidas
+                </option>
+            </select>
+
+        </div>
+
+
+        <div class="invoices-panel__heading">
+
+            <div>
+                <h2>
+                    Documentos registrados
+                </h2>
+
+                <p>
+                    Revisa los montos, vencimientos y archivos adjuntos.
+                </p>
+            </div>
+
+            <span id="invoice-result-count">
+                {{ facturas_lista | length }} facturas
+            </span>
+
+        </div>
+
+
+        {% if facturas_lista %}
+
+            <div class="invoices-table-wrapper">
+
+                <table class="invoices-table">
+
+                    <thead>
+                        <tr>
+                            <th>Proveedor</th>
+                            <th>Factura</th>
+                            <th>Emisión</th>
+                            <th>Vencimiento</th>
+                            <th>Neto</th>
+                            <th>IVA</th>
+                            <th>Total</th>
+                            <th>Estado</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+
+
+                    <tbody id="invoice-table-body">
+
+                        {% for factura in facturas_lista %}
+
+                            <tr
+                                data-invoice-row
+                                data-search-text="
+                                    {{ factura.proveedor }}
+                                    {{ factura.rut_proveedor }}
+                                    {{ factura.numero_factura }}
+                                "
+                                data-status="{{ factura.estado }}"
+                            >
+
+                                <td>
+                                    <strong>
+                                        {{ factura.proveedor }}
+                                    </strong>
+
+                                    <small>
+                                        {{ factura.rut_proveedor }}
+                                    </small>
+                                </td>
+
+
+                                <td>
+                                    Nº {{ factura.numero_factura }}
+
+                                    {% if factura.archivo_nombre %}
+                                        <small class="file-label">
+                                            PDF adjunto
+                                        </small>
+                                    {% endif %}
+                                </td>
+
+
+                                <td>
+                                    {{ factura.fecha_emision }}
+                                </td>
+
+
+                                <td>
+                                    {{ factura.fecha_vencimiento }}
+                                </td>
+
+
+                                <td>
+                                    ${{ "{:,.0f}".format(
+                                        factura.monto_neto
+                                    ).replace(",", ".") }}
+                                </td>
+
+
+                                <td>
+                                    ${{ "{:,.0f}".format(
+                                        factura.iva
+                                    ).replace(",", ".") }}
+                                </td>
+
+
+                                <td>
+                                    <strong>
+                                        ${{ "{:,.0f}".format(
+                                            factura.monto_total
+                                        ).replace(",", ".") }}
+                                    </strong>
+                                </td>
+
+
+                                <td>
+                                    <span
+                                        class="
+                                            invoice-status
+                                            invoice-status--{{ factura.estado }}
+                                        "
+                                    >
+                                        {{ factura.estado | capitalize }}
+                                    </span>
+                                </td>
+
+
+                                <td>
+                                    <div class="table-actions">
+
+                                        <button
+                                            type="button"
+                                            class="table-action"
+                                            data-view-invoice
+                                            data-id="{{ factura.id }}"
+                                            data-provider="{{ factura.proveedor }}"
+                                            data-number="{{ factura.numero_factura }}"
+                                            data-net="{{ factura.monto_neto }}"
+                                            data-tax="{{ factura.iva }}"
+                                            data-total="{{ factura.monto_total }}"
+                                            data-status="{{ factura.estado }}"
+                                        >
+                                            Ver
+                                        </button>
+
+
+                                        <button
+                                            type="button"
+                                            class="table-action table-action--danger"
+                                            data-delete-invoice
+                                            data-id="{{ factura.id }}"
+                                            data-number="{{ factura.numero_factura }}"
+                                        >
+                                            Eliminar
+                                        </button>
+
+                                    </div>
+                                </td>
+
+                            </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+
+            <div
+                class="invoices-empty"
+                id="invoice-filtered-empty"
+                hidden
+            >
+                <h3>
+                    No se encontraron facturas
+                </h3>
+
+                <p>
+                    Modifica la búsqueda o los filtros.
+                </p>
+            </div>
+
+        {% else %}
+
+            <div class="invoices-empty">
+                <h3>
+                    No hay facturas registradas
+                </h3>
+
+                <p>
+                    Utiliza el botón “Registrar factura” para comenzar.
+                </p>
+            </div>
+
+        {% endif %}
+
+    </section>
+
+
+    <!-- =====================================================
+         MODAL REGISTRAR FACTURA
+    ====================================================== -->
+
+    <dialog
+        class="invoice-modal"
+        id="invoice-create-modal"
+    >
+
+        <form
+            method="post"
+            action="/facturas/crear"
+            enctype="multipart/form-data"
+            class="invoice-modal__dialog"
+            id="invoice-create-form"
+            data-demo-form
+        >
+
+            <div class="invoice-modal__header">
+
+                <div>
+                    <span class="modal-eyebrow">
+                        Nuevo documento
+                    </span>
+
+                    <h2>
+                        Registrar factura
+                    </h2>
+
+                    <p>
+                        Ingresa los datos tributarios y adjunta el PDF.
+                    </p>
+                </div>
+
+
+                <button
+                    type="button"
+                    class="modal-close"
+                    data-close-invoice-modal
+                    aria-label="Cerrar"
+                >
+                    ×
+                </button>
+
+            </div>
+
+
+            <div class="invoice-form-grid">
+
+                <div class="form-field form-field--wide">
+                    <label for="invoice-provider">
+                        Proveedor <span>*</span>
+                    </label>
+
+                    <input
+                        id="invoice-provider"
+                        name="proveedor"
+                        type="text"
+                        required
+                    >
+                </div>
+
+
+                <div class="form-field">
+                    <label for="invoice-rut">
+                        RUT proveedor <span>*</span>
+                    </label>
+
+                    <input
+                        id="invoice-rut"
+                        name="rut_proveedor"
+                        type="text"
+                        placeholder="76.123.456-7"
+                        required
+                    >
+                </div>
+
+
+                <div class="form-field">
+                    <label for="invoice-number">
+                        Número de factura <span>*</span>
+                    </label>
+
+                    <input
+                        id="invoice-number"
+                        name="numero_factura"
+                        type="text"
+                        required
+                    >
+                </div>
+
+
+                <div class="form-field">
+                    <label for="invoice-issue-date">
+                        Fecha de emisión <span>*</span>
+                    </label>
+
+                    <input
+                        id="invoice-issue-date"
+                        name="fecha_emision"
+                        type="date"
+                        required
+                    >
+                </div>
+
+
+                <div class="form-field">
+                    <label for="invoice-due-date">
+                        Fecha de vencimiento
+                    </label>
+
+                    <input
+                        id="invoice-due-date"
+                        name="fecha_vencimiento"
+                        type="date"
+                    >
+                </div>
+
+
+                <div class="form-field">
+                    <label for="invoice-net">
+                        Monto neto <span>*</span>
+                    </label>
+
+                    <div class="money-input">
+                        <span>$</span>
+
+                        <input
+                            id="invoice-net"
+                            name="monto_neto"
+                            type="number"
+                            min="0"
+                            step="1"
+                            required
+                        >
+                    </div>
+                </div>
+
+
+                <div class="form-field">
+                    <label for="invoice-tax-rate">
+                        IVA
+                    </label>
+
+                    <select
+                        id="invoice-tax-rate"
+                        name="tasa_iva"
+                    >
+                        <option value="19" selected>
+                            IVA 19%
+                        </option>
+
+                        <option value="0">
+                            Exento
+                        </option>
+                    </select>
+                </div>
+
+
+                <div class="form-field">
+                    <label for="invoice-tax">
+                        Monto IVA
+                    </label>
+
+                    <div class="money-input">
+                        <span>$</span>
+
+                        <input
+                            id="invoice-tax"
+                            name="iva"
+                            type="number"
+                            min="0"
+                            step="1"
+                            readonly
+                        >
+                    </div>
+                </div>
+
+
+                <div class="form-field">
+                    <label for="invoice-total">
+                        Monto total
+                    </label>
+
+                    <div class="money-input">
+                        <span>$</span>
+
+                        <input
+                            id="invoice-total"
+                            name="monto_total"
+                            type="number"
+                            min="0"
+                            step="1"
+                            readonly
+                        >
+                    </div>
+                </div>
+
+
+                <div class="form-field">
+                    <label for="invoice-status">
+                        Estado inicial
+                    </label>
+
+                    <select
+                        id="invoice-status"
+                        name="estado"
+                    >
+                        <option value="pendiente">
+                            Pendiente
+                        </option>
+
+                        <option value="pagada">
+                            Pagada
+                        </option>
+                    </select>
+                </div>
+
+
+                <div class="form-field form-field--wide">
+
+                    <label for="invoice-file">
+                        Archivo PDF
+                    </label>
+
+                    <label
+                        class="file-upload"
+                        for="invoice-file"
+                    >
+                        <strong>
+                            Seleccionar factura
+                        </strong>
+
+                        <span id="invoice-file-name">
+                            Ningún archivo seleccionado
+                        </span>
+                    </label>
+
+                    <input
+                        id="invoice-file"
+                        name="archivo"
+                        type="file"
+                        accept="application/pdf"
+                        hidden
+                    >
+
+                </div>
+
+
+                <div class="form-field form-field--wide">
+                    <label for="invoice-notes">
+                        Observaciones
+                    </label>
+
+                    <textarea
+                        id="invoice-notes"
+                        name="observaciones"
+                        rows="3"
+                        placeholder="Detalle opcional de la compra"
+                    ></textarea>
+                </div>
+
+            </div>
+
+
+            <div class="invoice-total-preview">
+
+                <div>
+                    <span>Neto</span>
+                    <strong id="preview-net">$0</strong>
+                </div>
+
+                <div>
+                    <span>IVA</span>
+                    <strong id="preview-tax">$0</strong>
+                </div>
+
+                <div>
+                    <span>Total factura</span>
+                    <strong id="preview-total">$0</strong>
+                </div>
+
+            </div>
+
+
+            <div class="invoice-modal__footer">
+
+                <button
+                    type="button"
+                    class="button button--secondary"
+                    data-close-invoice-modal
+                >
+                    Cancelar
+                </button>
+
+                <button
+                    type="submit"
+                    class="button button--primary"
+                >
+                    Guardar factura
+                </button>
+
+            </div>
+
+        </form>
+
+    </dialog>
+
+
+    <!-- =====================================================
+         MODAL DETALLE
+    ====================================================== -->
+
+    <dialog
+        class="invoice-modal invoice-modal--small"
+        id="invoice-detail-modal"
+    >
+
+        <div class="invoice-modal__dialog">
+
+            <div class="invoice-modal__header">
+
+                <div>
+                    <span class="modal-eyebrow">
+                        Detalle
+                    </span>
+
+                    <h2 id="detail-invoice-title">
+                        Factura
+                    </h2>
+                </div>
+
+
+                <button
+                    type="button"
+                    class="modal-close"
+                    data-close-invoice-modal
+                >
+                    ×
+                </button>
+
+            </div>
+
+
+            <div class="invoice-detail">
+
+                <div>
+                    <span>Proveedor</span>
+                    <strong id="detail-provider">—</strong>
+                </div>
+
+                <div>
+                    <span>Estado</span>
+                    <strong id="detail-status">—</strong>
+                </div>
+
+                <div>
+                    <span>Monto neto</span>
+                    <strong id="detail-net">$0</strong>
+                </div>
+
+                <div>
+                    <span>IVA</span>
+                    <strong id="detail-tax">$0</strong>
+                </div>
+
+                <div class="invoice-detail__total">
+                    <span>Total</span>
+                    <strong id="detail-total">$0</strong>
+                </div>
+
+            </div>
+
+
+            <div class="invoice-modal__footer">
+                <button
+                    type="button"
+                    class="button button--secondary"
+                    data-close-invoice-modal
+                >
+                    Cerrar
+                </button>
+            </div>
+
+        </div>
+
+    </dialog>
+
+</section>
+
+{% endblock %}
+
+
+{% block extra_js %}
+<script
+    src="{{ url_for('static', path='js/facturas.js') }}"
+    defer
+></script>
+{% endblock %}

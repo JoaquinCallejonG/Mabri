@@ -1,1 +1,151 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Sistema de gestión para almacén Mabri">
 
+    <title>{% block title %}Mabri POS{% endblock %}</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', path='css/app.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/dashboard.css') }}">
+
+    {% block extra_css %}{% endblock %}
+</head>
+
+<body class="{% block body_class %}{% endblock %}">
+{% block page %}
+
+    {% set current_path = request.url.path if request else '' %}
+
+    <header class="app-header">
+        <div class="app-header__inner">
+
+            <a href="/dashboard" class="app-brand" aria-label="Ir a Home">
+                <span class="app-brand__icon">M</span>
+                <span class="app-brand__text">
+                    <strong>Mabri</strong>
+                    <small>Almacén y punto de venta</small>
+                </span>
+            </a>
+
+            <button
+                type="button"
+                class="app-nav-toggle"
+                aria-label="Abrir navegación"
+                aria-expanded="false"
+                aria-controls="app-navigation"
+                data-nav-toggle
+            >
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+
+            <nav id="app-navigation" class="app-navigation" aria-label="Navegación principal" data-navigation>
+
+                <a
+                    href="/dashboard"
+                    class="app-nav-link {% if current_path in ['/', '/dashboard'] %}app-nav-link--active{% endif %}"
+                    {% if current_path in ['/', '/dashboard'] %}aria-current="page"{% endif %}
+                >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="M3 11 12 3l9 8"></path>
+                        <path d="M5 10v10h14V10"></path>
+                        <path d="M9 20v-6h6v6"></path>
+                    </svg>
+                    <span>Home</span>
+                </a>
+
+                <a
+                    href="/caja"
+                    class="app-nav-link {% if current_path.startswith('/caja') %}app-nav-link--active{% endif %}"
+                    {% if current_path.startswith('/caja') %}aria-current="page"{% endif %}
+                >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+                        <path d="M7 9h10"></path>
+                        <path d="M7 13h4"></path>
+                        <circle cx="17" cy="14" r="1"></circle>
+                    </svg>
+                    <span>Caja</span>
+                </a>
+
+                <a
+                    href="/productos"
+                    class="app-nav-link {% if current_path.startswith('/productos') %}app-nav-link--active{% endif %}"
+                    {% if current_path.startswith('/productos') %}aria-current="page"{% endif %}
+                >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="M3 7l9-4 9 4-9 4z"></path>
+                        <path d="M3 7v10l9 4 9-4V7"></path>
+                        <path d="M12 11v10"></path>
+                    </svg>
+                    <span>Productos</span>
+                </a>
+
+                <a
+                    href="/inventario"
+                    class="app-nav-link {% if current_path.startswith('/inventario') %}app-nav-link--active{% endif %}"
+                    {% if current_path.startswith('/inventario') %}aria-current="page"{% endif %}
+                >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                        <path d="M3 9h18"></path>
+                        <path d="M9 9v11"></path>
+                    </svg>
+                    <span>Inventario</span>
+                </a>
+
+                <a
+                    href="/facturas"
+                    class="app-nav-link {% if current_path.startswith('/facturas') %}app-nav-link--active{% endif %}"
+                    {% if current_path.startswith('/facturas') %}aria-current="page"{% endif %}
+                >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"></path>
+                        <path d="M9 7h6"></path>
+                        <path d="M9 11h6"></path>
+                        <path d="M9 15h4"></path>
+                    </svg>
+                    <span>Facturas</span>
+                </a>
+
+            </nav>
+
+            {% if usuario %}
+                <div class="app-user">
+                    <div class="app-user__avatar">
+                        {{ usuario.nombre[:1] | upper }}
+                    </div>
+
+                    <div class="app-user__information">
+                        <strong>{{ usuario.nombre }}</strong>
+                        <small>Sesión activa</small>
+                    </div>
+
+                    <form method="post" action="/auth/logout">
+                        <button type="submit" class="app-logout" title="Cerrar sesión" aria-label="Cerrar sesión">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path d="M10 17l5-5-5-5"></path>
+                                <path d="M15 12H3"></path>
+                                <path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5"></path>
+                            </svg>
+                        </button>
+                    </form>
+                </div>
+            {% endif %}
+
+        </div>
+    </header>
+
+    <main class="page-container">
+        {% block content %}{% endblock %}
+    </main>
+
+{% endblock %}
+
+<script src="{{ url_for('static', path='js/dashboard.js') }}" defer></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>
