@@ -219,8 +219,8 @@ Productos | Mabri POS
                 </option>
 
                 {% for categoria in categorias_lista %}
-                    <option value="{{ categoria.nombre | lower }}">
-                        {{ categoria.nombre }}
+                    <option value="{{ categoria | lower }}">
+                        {{ categoria }}
                     </option>
                 {% endfor %}
             </select>
@@ -404,8 +404,9 @@ Productos | Mabri POS
                                 data-id="{{ producto.id }}"
                                 data-name="{{ producto.nombre }}"
                                 data-code="{{ producto.codigo_barras | default('') }}"
-                                data-category="{{ producto.categoria_id | default('') }}"
-                                data-price="{{ producto.precio }}"
+                                data-category="{{ producto.categoria | default('') }}"
+                                data-cost="{{ producto.costo_unitario | default(0) }}"
+                                data-margin="{{ producto.porcentaje_ganancia | default(0) }}"
                                 data-stock="{{ producto.stock }}"
                                 data-minimum="{{ producto.stock_minimo | default(0) }}"
                                 data-description="{{ producto.descripcion | default('') }}"
@@ -525,7 +526,6 @@ Productos | Mabri POS
             method="post"
             action="/productos/crear"
             class="product-modal__dialog"
-            data-demo-product-form
         >
 
             <div class="product-modal__header">
@@ -597,15 +597,15 @@ Productos | Mabri POS
 
                     <select
                         id="create-category"
-                        name="categoria_id"
+                        name="categoria"
                     >
                         <option value="">
                             Sin categoría
                         </option>
 
                         {% for categoria in categorias_lista %}
-                            <option value="{{ categoria.id }}">
-                                {{ categoria.nombre }}
+                            <option value="{{ categoria }}">
+                                {{ categoria }}
                             </option>
                         {% endfor %}
                     </select>
@@ -615,8 +615,8 @@ Productos | Mabri POS
 
                 <div class="form-field">
 
-                    <label for="create-price">
-                        Precio de venta <span>*</span>
+                    <label for="create-cost">
+                        Costo unitario <span>*</span>
                     </label>
 
                     <div class="money-input">
@@ -624,12 +624,55 @@ Productos | Mabri POS
                         <span>$</span>
 
                         <input
-                            id="create-price"
-                            name="precio"
+                            id="create-cost"
+                            name="costo_unitario"
                             type="number"
                             min="0"
                             step="1"
+                            value="0"
                             required
+                        >
+
+                    </div>
+
+                </div>
+
+
+                <div class="form-field">
+
+                    <label for="create-margin">
+                        % Ganancia (incluye IVA) <span>*</span>
+                    </label>
+
+                    <input
+                        id="create-margin"
+                        name="porcentaje_ganancia"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value="0"
+                        required
+                    >
+
+                </div>
+
+
+                <div class="form-field">
+
+                    <label for="create-price-preview">
+                        Precio de venta (calculado)
+                    </label>
+
+                    <div class="money-input">
+
+                        <span>$</span>
+
+                        <input
+                            id="create-price-preview"
+                            type="text"
+                            value="0"
+                            readonly
+                            disabled
                         >
 
                     </div>
@@ -729,7 +772,6 @@ Productos | Mabri POS
             action=""
             class="product-modal__dialog"
             id="edit-product-form"
-            data-demo-product-form
         >
 
             <div class="product-modal__header">
@@ -808,15 +850,15 @@ Productos | Mabri POS
 
                     <select
                         id="edit-category"
-                        name="categoria_id"
+                        name="categoria"
                     >
                         <option value="">
                             Sin categoría
                         </option>
 
                         {% for categoria in categorias_lista %}
-                            <option value="{{ categoria.id }}">
-                                {{ categoria.nombre }}
+                            <option value="{{ categoria }}">
+                                {{ categoria }}
                             </option>
                         {% endfor %}
                     </select>
@@ -826,8 +868,8 @@ Productos | Mabri POS
 
                 <div class="form-field">
 
-                    <label for="edit-price">
-                        Precio de venta <span>*</span>
+                    <label for="edit-cost">
+                        Costo unitario <span>*</span>
                     </label>
 
                     <div class="money-input">
@@ -835,12 +877,53 @@ Productos | Mabri POS
                         <span>$</span>
 
                         <input
-                            id="edit-price"
-                            name="precio"
+                            id="edit-cost"
+                            name="costo_unitario"
                             type="number"
                             min="0"
                             step="1"
                             required
+                        >
+
+                    </div>
+
+                </div>
+
+
+                <div class="form-field">
+
+                    <label for="edit-margin">
+                        % Ganancia (incluye IVA) <span>*</span>
+                    </label>
+
+                    <input
+                        id="edit-margin"
+                        name="porcentaje_ganancia"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        required
+                    >
+
+                </div>
+
+
+                <div class="form-field">
+
+                    <label for="edit-price-preview">
+                        Precio de venta (calculado)
+                    </label>
+
+                    <div class="money-input">
+
+                        <span>$</span>
+
+                        <input
+                            id="edit-price-preview"
+                            type="text"
+                            value="0"
+                            readonly
+                            disabled
                         >
 
                     </div>
@@ -938,7 +1021,6 @@ Productos | Mabri POS
             action=""
             class="product-modal__dialog"
             id="delete-product-form"
-            data-demo-product-form
         >
 
             <div class="delete-confirmation">

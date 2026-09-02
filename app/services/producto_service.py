@@ -8,6 +8,14 @@ class ProductoService:
         return round(costo_unitario * (1 + float(porcentaje_ganancia) / 100))
 
     @staticmethod
+    def listar_activos(db: Session) -> list[Producto]:
+        return ProductoRepository.listar_activos(db)
+
+    @staticmethod
+    def obtener_por_id(db: Session, producto_id: int) -> Producto | None:
+        return ProductoRepository.obtener_por_id(db, producto_id)
+
+    @staticmethod
     def crear_producto(db: Session, nombre, codigo_barras, categoria,
                         costo_unitario, porcentaje_ganancia, stock=0,
                         stock_minimo=0, descripcion=None) -> Producto:

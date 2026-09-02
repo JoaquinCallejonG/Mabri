@@ -28,6 +28,55 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
     // =====================================================
+    // CALCULO EN VIVO DEL PRECIO (costo + % ganancia)
+    // =====================================================
+
+    const createCost = document.getElementById("create-cost");
+    const createMargin = document.getElementById("create-margin");
+    const createPreview = document.getElementById(
+        "create-price-preview"
+    );
+
+    const editCost = document.getElementById("edit-cost");
+    const editMargin = document.getElementById("edit-margin");
+    const editPreview = document.getElementById(
+        "edit-price-preview"
+    );
+
+    const actualizarPrecioPreview = (
+        costInput,
+        marginInput,
+        previewInput
+    ) => {
+        if (!costInput || !marginInput || !previewInput) {
+            return;
+        }
+
+        const costo = Number(costInput.value) || 0;
+        const margen = Number(marginInput.value) || 0;
+        const precio = Math.round(costo * (1 + margen / 100));
+
+        previewInput.value = precio.toLocaleString("es-CL");
+    };
+
+    [createCost, createMargin].forEach((input) => {
+        input?.addEventListener("input", () => {
+            actualizarPrecioPreview(
+                createCost,
+                createMargin,
+                createPreview
+            );
+        });
+    });
+
+    [editCost, editMargin].forEach((input) => {
+        input?.addEventListener("input", () => {
+            actualizarPrecioPreview(editCost, editMargin, editPreview);
+        });
+    });
+
+
+    // =====================================================
     // FUNCIONES DE MODALES
     // =====================================================
 
@@ -96,8 +145,10 @@ document.addEventListener("DOMContentLoaded", () => {
                     button.dataset.code ?? "";
                 document.getElementById("edit-category").value =
                     button.dataset.category ?? "";
-                document.getElementById("edit-price").value =
-                    button.dataset.price ?? "0";
+                document.getElementById("edit-cost").value =
+                    button.dataset.cost ?? "0";
+                document.getElementById("edit-margin").value =
+                    button.dataset.margin ?? "0";
                 document.getElementById("edit-stock").value =
                     button.dataset.stock ?? "0";
                 document.getElementById("edit-minimum").value =
@@ -110,6 +161,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 );
 
                 editForm.action = `/productos/${productId}/editar`;
+
+                actualizarPrecioPreview(editCost, editMargin, editPreview);
 
                 openModal(editModal);
             });
@@ -241,23 +294,4 @@ document.addEventListener("DOMContentLoaded", () => {
     searchInput?.addEventListener("input", filterProducts);
     categoryFilter?.addEventListener("change", filterProducts);
     stockFilter?.addEventListener("change", filterProducts);
-
-
-    // =====================================================
-    // MODO TEMPORAL SIN BASE DE DATOS
-    // =====================================================
-
-    document
-        .querySelectorAll("[data-demo-product-form]")
-        .forEach((form) => {
-            form.addEventListener("submit", (event) => {
-                event.preventDefault();
-
-                alert(
-                    "La vista funciona correctamente. " +
-                    "El guardado quedará disponible cuando conectemos " +
-                    "las rutas y la base de datos de productos."
-                );
-            });
-        });
 });
