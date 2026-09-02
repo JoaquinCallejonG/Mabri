@@ -1,3 +1,4 @@
+from datetime import datetime
 from decimal import Decimal
 from sqlalchemy import String, Integer, Numeric, Boolean, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
@@ -18,5 +19,5 @@ class Producto(Base):
     descripcion: Mapped[str | None] = mapped_column(Text, nullable=True)
     imagen_url: Mapped[str | None] = mapped_column(String(255), nullable=True)
     activo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-    creado_en: Mapped = mapped_column(server_default=func.now())
-    actualizado_en: Mapped = mapped_column(server_default=func.now(), onupdate=func.now())
+    creado_en: Mapped[datetime] = mapped_column(server_default=func.now())
+    actualizado_en: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
