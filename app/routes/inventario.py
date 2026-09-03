@@ -1,6 +1,13 @@
-from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
+import logging
+
+from fastapi import APIRouter, Form, Request, status
+from fastapi.responses import HTMLResponse, RedirectResponse
+
+from app.core.dependencies import DatabaseSession, UsuarioActual
+from app.repositories.usuario_repository import UsuarioRepository
+from app.services.inventario_service import InventarioService
+from app.services.producto_service import ProductoService
+from app.templates_config import templates
 
 
 router = APIRouter(
@@ -8,104 +15,150 @@ router = APIRouter(
     tags=["inventario"],
 )
 
-templates = Jinja2Templates(directory="app/templates")
+logger = logging.getLogger(__name__)
+
+
+def _construir_producto_dict(producto) -> dict:
+    """
+    Convierte el modelo SQLAlchemy Producto en el diccionario que
+    espera la plantilla inventario/index.html (misma idea que
+    `_construir_producto_dict` en routes/productos.py).
+    """
+
+    return {
+        "id": producto.id,
+        "nombre": producto.nombre,
+        "codigo_barras": producto.codigo_barras,
+        "categoria": producto.categoria,
+        "stock": producto.stock,
+        "stock_minimo": producto.stock_minimo,
+    }
+
+
+def _construir_movimiento_dict(
+    movimiento,
+    productos_por_id: dict,
+    usuarios_por_id: dict,
+) -> dict:
+    producto = productos_por_id.get(movimiento.producto_id)
+    usuario = usuarios_por_id.get(movimiento.usuario_id)
+
+    return {
+        "id": movimiento.id,
+        "fecha": movimiento.fecha_movimiento.strftime("%Y-%m-%d %H:%M"),
+        "producto": (
+            producto.nombre
+            if producto is not None
+            else f"Producto #{movimiento.producto_id}"
+        ),
+        "tipo": movimiento.tipo,
+        "cantidad": movimiento.cantidad,
+        "stock_anterior": movimiento.stock_anterior,
+        "stock_nuevo": movimiento.stock_nuevo,
+        "motivo": movimiento.motivo or "",
+        "usuario": (
+            usuario.nombre
+            if usuario is not None
+            else f"Usuario #{movimiento.usuario_id}"
+        ),
+    }
 
 
 @router.get("", response_class=HTMLResponse)
-async def mostrar_inventario(request: Request):
-    """
-    Vista temporal del módulo de inventario.
-    """
+def mostrar_inventario(
+    request: Request,
+    db: DatabaseSession,
+    usuario_actual: UsuarioActual,
+):
+    productos_orm = ProductoService.listar_activos(db)
+    productos = [_construir_producto_dict(p) for p in productos_orm]
+    productos_por_id = {p.id: p for p in productos_orm}
 
-    productos = [
-        {
-            "id": 1,
-            "nombre": "Bebida Coca-Cola 1.5 L",
-            "codigo_barras": "7801610001234",
-            "categoria": "Bebidas",
-            "stock": 18,
-            "stock_minimo": 6,
-        },
-        {
-            "id": 2,
-            "nombre": "Pan de molde",
-            "codigo_barras": "7801234567890",
-            "categoria": "Panadería",
-            "stock": 4,
-            "stock_minimo": 5,
-        },
-        {
-            "id": 3,
-            "nombre": "Leche entera 1 L",
-            "codigo_barras": "7809876543210",
-            "categoria": "Lácteos",
-            "stock": 0,
-            "stock_minimo": 8,
-        },
-    ]
+    movimientos_orm = InventarioService.listar_movimientos(db, limite=20)
+
+    usuarios_ids = {m.usuario_id for m in movimientos_orm}
+    usuarios_por_id = {
+        usuario_id: UsuarioRepository.buscar_por_id(db, usuario_id)
+        for usuario_id in usuarios_ids
+    }
 
     movimientos = [
-        {
-            "id": 1,
-            "fecha": "2026-07-28 09:30",
-            "producto": "Bebida Coca-Cola 1.5 L",
-            "tipo": "entrada",
-            "cantidad": 12,
-            "stock_anterior": 6,
-            "stock_nuevo": 18,
-            "motivo": "Compra a proveedor",
-            "usuario": "Joaquín",
-        },
-        {
-            "id": 2,
-            "fecha": "2026-07-28 11:10",
-            "producto": "Pan de molde",
-            "tipo": "salida",
-            "cantidad": 2,
-            "stock_anterior": 6,
-            "stock_nuevo": 4,
-            "motivo": "Merma",
-            "usuario": "Joaquín",
-        },
-        {
-            "id": 3,
-            "fecha": "2026-07-28 12:45",
-            "producto": "Leche entera 1 L",
-            "tipo": "ajuste",
-            "cantidad": 3,
-            "stock_anterior": 3,
-            "stock_nuevo": 0,
-            "motivo": "Corrección de inventario",
-            "usuario": "Joaquín",
-        },
+        _construir_movimiento_dict(m, productos_por_id, usuarios_por_id)
+        for m in movimientos_orm
     ]
 
     resumen = {
         "productos": len(productos),
-        "unidades": sum(producto["stock"] for producto in productos),
+        "unidades": sum(p["stock"] for p in productos),
         "stock_bajo": sum(
             1
-            for producto in productos
-            if 0 < producto["stock"] <= producto["stock_minimo"]
+            for p in productos
+            if 0 < p["stock"] <= p["stock_minimo"]
         ),
-        "sin_stock": sum(
-            1
-            for producto in productos
-            if producto["stock"] == 0
-        ),
-    }
-
-    usuario = {
-        "nombre": "Joaquín",
+        "sin_stock": sum(1 for p in productos if p["stock"] == 0),
     }
 
     return templates.TemplateResponse(
         request=request,
         name="inventario/index.html",
         context={
-            "usuario": usuario,
+            "usuario": {"nombre": usuario_actual.nombre},
             "productos": productos,
             "movimientos": movimientos,
             "resumen": resumen,
+            "mensaje": request.query_params.get("mensaje"),
+            "error": request.query_params.get("error"),
         },
+    )
+
+
+@router.post("/movimientos/crear")
+def crear_movimiento(
+    request: Request,
+    db: DatabaseSession,
+    usuario_actual: UsuarioActual,
+    producto_id: int = Form(...),
+    tipo: str = Form(...),
+    cantidad: int = Form(...),
+    motivo: str = Form(""),
+    observaciones: str = Form(""),
+):
+    """
+    Registra un movimiento de inventario (entrada/salida/ajuste) y
+    actualiza el stock del producto en una sola transacción.
+
+    El formulario actual (inventario.js, `data-demo-movement-form`)
+    envía `producto_id`, `tipo`, `cantidad`, `motivo` y
+    `observaciones` a este mismo endpoint
+    (`/inventario/movimientos/crear`) — no hace falta tocar la vista
+    ni el JS para esta primera versión.
+    """
+
+    motivo_final = motivo
+    if observaciones:
+        motivo_final = (
+            f"{motivo} — {observaciones}" if motivo else observaciones
+        )
+
+    try:
+        InventarioService.registrar_movimiento(
+            db,
+            producto_id=producto_id,
+            tipo=tipo,
+            cantidad=cantidad,
+            usuario_id=usuario_actual.id,
+            motivo=motivo_final or None,
+        )
+    except ValueError as error:
+        db.rollback()
+        logger.warning("No se pudo registrar el movimiento: %s", error)
+
+        return RedirectResponse(
+            url=f"/inventario?error={error}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+
+    return RedirectResponse(
+        url="/inventario?mensaje=Movimiento registrado correctamente.",
+        status_code=status.HTTP_303_SEE_OTHER,
     )
