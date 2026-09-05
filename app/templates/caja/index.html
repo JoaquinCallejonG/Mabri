@@ -10,14 +10,17 @@ Caja | Mabri POS
     rel="stylesheet"
     href="{{ url_for('static', path='css/caja.css') }}"
 >
+<link
+    rel="stylesheet"
+    href="{{ url_for('static', path='css/caja-extra.css') }}"
+>
 {% endblock %}
 
 {% block content %}
 
 {% set caja_actual = caja | default(None) %}
 {% set productos_lista = productos | default([]) %}
-{% set detalle_venta = venta_actual | default([]) %}
-{% set resumen = resumen_caja | default({}) %}
+{% set resumen = resumen_turno | default({}) %}
 
 <section class="pos-page">
 
@@ -117,7 +120,7 @@ Caja | Mabri POS
 
             <div class="form-field">
 
-                <label for="monto_apertura">
+                <label for="monto_inicial">
                     Monto inicial <span>*</span>
                 </label>
 
@@ -126,12 +129,13 @@ Caja | Mabri POS
                     <span>$</span>
 
                     <input
-                        id="monto_apertura"
-                        name="monto_apertura"
+                        id="monto_inicial"
+                        name="monto_inicial"
                         type="number"
                         min="0"
                         step="1"
                         placeholder="Ejemplo: 50000"
+                        data-calc-target
                         required
                     >
 
@@ -193,7 +197,7 @@ Caja | Mabri POS
                 {{ caja_actual.fecha_apertura | default("Sin información") }}
 
                 · Cajero:
-                {{ caja_actual.cajero | default(
+                {{ caja_actual.usuario_nombre | default(
                     usuario.nombre if usuario else "Usuario"
                 ) }}
             </p>
@@ -228,8 +232,8 @@ Caja | Mabri POS
                 <strong>
                     ${{ "{:,.0f}".format(
                         resumen.get(
-                            "total_vendido",
-                            caja_actual.total_vendido | default(0)
+                            "total_ventas",
+                            caja_actual.total_ventas | default(0)
                         )
                     ).replace(",", ".") }}
                 </strong>
@@ -237,13 +241,34 @@ Caja | Mabri POS
             </div>
 
 
-            <button
-                type="button"
-                class="button button--danger-outline"
-                data-open-close-modal
-            >
-                Cerrar caja
-            </button>
+            <div class="close-shift-wrap">
+
+                <button
+                    type="button"
+                    class="button button--danger close-shift-button"
+                    data-open-close-modal
+                >
+
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        aria-hidden="true"
+                    >
+                        <rect x="3" y="11" width="18" height="10" rx="2"></rect>
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                    </svg>
+
+                    Cerrar turno
+
+                </button>
+
+                <small class="close-shift-hint">
+                    Al cerrar vuelves a elegir turno
+                </small>
+
+            </div>
 
         </div>
 
@@ -379,15 +404,17 @@ Caja | Mabri POS
                     {% for producto in productos_lista %}
 
                         <article
-                            class="product-card"
-                            data-product-name="{{ producto.nombre | lower }}"
-                            data-product-code="{{ producto.codigo_barras | default('') }}"
+                            class="caja-product-card"
+                            data-product-name="{{ producto.nombre }}"
+                            data-product-code="{{ producto.codigo | default('') }}"
+                            data-product-price="{{ producto.precio_venta }}"
+                            data-product-stock="{{ producto.stock }}"
                         >
 
                             <div class="product-card__content">
 
                                 <span class="product-card__code">
-                                    {{ producto.codigo_barras | default("Sin código") }}
+                                    {{ producto.codigo | default("Sin código") }}
                                 </span>
 
                                 <h4>
@@ -401,7 +428,7 @@ Caja | Mabri POS
 
                                         <strong>
                                             ${{ "{:,.0f}".format(
-                                                producto.precio
+                                                producto.precio_venta
                                             ).replace(",", ".") }}
                                         </strong>
 
@@ -478,6 +505,11 @@ Caja | Mabri POS
 
         <!-- =============================================
              VENTA ACTUAL
+             (El carrito ya no lo arma Jinja: lo maneja
+             caja.js por completo en el navegador. Este
+             bloque siempre se renderiza igual; JS agrega
+             filas dentro de [data-cart-items] y muestra u
+             oculta [data-cart-empty] según corresponda.)
         ============================================== -->
 
         <aside class="pos-panel sale-panel">
@@ -499,7 +531,7 @@ Caja | Mabri POS
                         </h2>
 
                         <p>
-                            {{ detalle_venta | length }} productos agregados.
+                            Productos agregados a esta venta.
                         </p>
                     </div>
 
@@ -508,346 +540,235 @@ Caja | Mabri POS
             </div>
 
 
-            {% if detalle_venta %}
+            <div class="sale-items">
 
-                <div class="sale-items">
+                <div class="empty-sale" data-cart-empty>
 
-                    {% for item in detalle_venta %}
+                    <div>
 
-                        <div class="sale-item">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            aria-hidden="true"
+                        >
+                            <path d="M6 2h12v20l-6-3-6 3z"></path>
+                        </svg>
 
-                            <div>
+                    </div>
 
-                                <h3 class="sale-item__name">
-                                    {{ item.nombre }}
-                                </h3>
+                    <h3>
+                        Venta vacía
+                    </h3>
 
-                                <span class="sale-item__price">
-                                    ${{ "{:,.0f}".format(
-                                        item.precio_unitario
-                                    ).replace(",", ".") }}
-                                    por unidad
-                                </span>
+                    <p>
+                        Selecciona productos para comenzar.
+                    </p>
 
-                                <button
-                                    type="button"
-                                    class="remove-item-button"
-                                    data-remove-item="{{ item.id }}"
-                                >
-                                    Eliminar
-                                </button>
+                </div>
 
-                            </div>
+                <div data-cart-items></div>
 
-
-                            <div class="sale-item__right">
-
-                                <strong class="sale-item__subtotal">
-                                    ${{ "{:,.0f}".format(
-                                        item.subtotal
-                                    ).replace(",", ".") }}
-                                </strong>
+            </div>
 
 
-                                <div class="quantity-control">
+            <!-- RESUMEN -->
 
-                                    <button
-                                        type="button"
-                                        aria-label="Disminuir cantidad"
-                                        data-decrease-item="{{ item.id }}"
-                                    >
-                                        −
-                                    </button>
+            <div class="sale-summary">
 
-                                    <span>
-                                        {{ item.cantidad }}
-                                    </span>
+                <div class="summary-row">
 
-                                    <button
-                                        type="button"
-                                        aria-label="Aumentar cantidad"
-                                        data-increase-item="{{ item.id }}"
-                                    >
-                                        +
-                                    </button>
+                    <span>
+                        Neto
+                    </span>
 
-                                </div>
-
-                            </div>
-
-                        </div>
-
-                    {% endfor %}
+                    <strong data-summary-net>
+                        $0
+                    </strong>
 
                 </div>
 
 
-                <!-- RESUMEN -->
+                <div class="summary-row">
 
-                <div class="sale-summary">
+                    <span>
+                        IVA
+                    </span>
 
-                    <div class="summary-row">
-
-                        <span>
-                            Neto
-                        </span>
-
-                        <strong>
-                            ${{ "{:,.0f}".format(
-                                resumen.get("neto", 0)
-                            ).replace(",", ".") }}
-                        </strong>
-
-                    </div>
-
-
-                    <div class="summary-row">
-
-                        <span>
-                            IVA
-                        </span>
-
-                        <strong>
-                            ${{ "{:,.0f}".format(
-                                resumen.get("iva", 0)
-                            ).replace(",", ".") }}
-                        </strong>
-
-                    </div>
-
-
-                    <div class="summary-total">
-
-                        <span>
-                            Total
-                        </span>
-
-                        <strong>
-                            ${{ "{:,.0f}".format(
-                                resumen.get("total", 0)
-                            ).replace(",", ".") }}
-                        </strong>
-
-                    </div>
+                    <strong data-summary-tax>
+                        $0
+                    </strong>
 
                 </div>
 
 
-                <!-- FORMULARIO DE PAGO -->
+                <div class="summary-total">
 
-                <form
-                    method="post"
-                    action="/caja/ventas"
+                    <span>
+                        Total
+                    </span>
+
+                    <strong data-summary-total>
+                        $0
+                    </strong>
+
+                </div>
+
+            </div>
+
+
+            <!-- FORMULARIO DE PAGO -->
+
+            <form
+                method="post"
+                action="/caja/ventas"
+                id="formulario-venta"
+            >
+
+                <input type="hidden" id="productos_json" name="productos_json">
+                <input type="hidden" id="subtotal_input" name="subtotal">
+                <input type="hidden" id="descuento_input" name="descuento" value="0">
+                <input type="hidden" id="total_input" name="total">
+
+                <fieldset class="payment-methods">
+
+                    <legend>
+
+                        <span class="panel-step">
+                            3
+                        </span>
+
+                        Método de pago
+
+                    </legend>
+
+
+                    <div class="payment-method-grid">
+
+                        <label class="payment-option">
+
+                            <input
+                                id="metodo_pago_efectivo"
+                                type="radio"
+                                name="metodo_pago"
+                                value="efectivo"
+                                required
+                            >
+
+                            <span class="payment-option__content">
+                                <strong>Efectivo</strong>
+                                <small>Pago en caja</small>
+                            </span>
+
+                        </label>
+
+
+                        <label class="payment-option">
+
+                            <input
+                                id="metodo_pago_debito"
+                                type="radio"
+                                name="metodo_pago"
+                                value="debito"
+                                required
+                            >
+
+                            <span class="payment-option__content">
+                                <strong>Débito</strong>
+                                <small>Tarjeta bancaria</small>
+                            </span>
+
+                        </label>
+
+
+                        <label class="payment-option">
+
+                            <input
+                                id="metodo_pago_credito"
+                                type="radio"
+                                name="metodo_pago"
+                                value="credito"
+                                required
+                            >
+
+                            <span class="payment-option__content">
+                                <strong>Crédito</strong>
+                                <small>Tarjeta bancaria</small>
+                            </span>
+
+                        </label>
+
+
+                        <label class="payment-option">
+
+                            <input
+                                id="metodo_pago_transferencia"
+                                type="radio"
+                                name="metodo_pago"
+                                value="transferencia"
+                                required
+                            >
+
+                            <span class="payment-option__content">
+                                <strong>Transferencia</strong>
+                                <small>Pago electrónico</small>
+                            </span>
+
+                        </label>
+
+                    </div>
+
+                </fieldset>
+
+
+                <div
+                    class="cash-payment"
+                    data-cash-payment
+                    hidden
                 >
 
-                    <fieldset class="payment-methods">
+                    <div class="form-field">
 
-                        <legend>
+                        <label for="monto_recibido">
+                            Monto recibido
+                        </label>
 
-                            <span class="panel-step">
-                                3
-                            </span>
+                        <div class="money-input">
 
-                            Método de pago
+                            <span>$</span>
 
-                        </legend>
-
-
-                        <div class="payment-method-grid">
-
-                            <label class="payment-option">
-
-                                <input
-                                    id="metodo_pago_efectivo"
-                                    type="radio"
-                                    name="metodo_pago"
-                                    value="efectivo"
-                                    required
-                                >
-
-                                <span class="payment-option__content">
-                                    <strong>Efectivo</strong>
-                                    <small>Pago en caja</small>
-                                </span>
-
-                            </label>
-
-
-                            <label class="payment-option">
-
-                                <input
-                                    id="metodo_pago_debito"
-                                    type="radio"
-                                    name="metodo_pago"
-                                    value="debito"
-                                    required
-                                >
-
-                                <span class="payment-option__content">
-                                    <strong>Débito</strong>
-                                    <small>Tarjeta bancaria</small>
-                                </span>
-
-                            </label>
-
-
-                            <label class="payment-option">
-
-                                <input
-                                    id="metodo_pago_credito"
-                                    type="radio"
-                                    name="metodo_pago"
-                                    value="credito"
-                                    required
-                                >
-
-                                <span class="payment-option__content">
-                                    <strong>Crédito</strong>
-                                    <small>Tarjeta bancaria</small>
-                                </span>
-
-                            </label>
-
-
-                            <label class="payment-option">
-
-                                <input
-                                    id="metodo_pago_transferencia"
-                                    type="radio"
-                                    name="metodo_pago"
-                                    value="transferencia"
-                                    required
-                                >
-
-                                <span class="payment-option__content">
-                                    <strong>Transferencia</strong>
-                                    <small>Pago electrónico</small>
-                                </span>
-
-                            </label>
-
-                        </div>
-
-                    </fieldset>
-
-
-                    <div
-                        class="cash-payment"
-                        data-cash-payment
-                        hidden
-                    >
-
-                        <div class="form-field">
-
-                            <label for="monto_recibido">
-                                Monto recibido
-                            </label>
-
-                            <div class="money-input">
-
-                                <span>$</span>
-
-                                <input
-                                    id="monto_recibido"
-                                    name="monto_recibido"
-                                    type="number"
-                                    min="0"
-                                    step="1"
-                                >
-
-                            </div>
-
-                        </div>
-
-
-                        <div class="change-display">
-
-                            <span>
-                                Vuelto
-                            </span>
-
-                            <strong id="monto-vuelto">
-                                $0
-                            </strong>
+                            <input
+                                id="monto_recibido"
+                                name="monto_recibido"
+                                type="number"
+                                min="0"
+                                step="1"
+                                data-calc-target
+                            >
 
                         </div>
 
                     </div>
 
 
-                    <button
-                        type="submit"
-                        class="charge-button"
-                    >
+                    <div class="change-display">
+
                         <span>
-                            Confirmar venta
+                            Vuelto
                         </span>
 
-                        <strong>
-                            ${{ "{:,.0f}".format(
-                                resumen.get("total", 0)
-                            ).replace(",", ".") }}
+                        <strong id="monto-vuelto">
+                            $0
                         </strong>
-                    </button>
 
-                </form>
-
-
-            {% else %}
-
-                <div class="sale-items">
-
-                    <div class="empty-sale">
-
-                        <div>
-
-                            <svg
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="2"
-                                aria-hidden="true"
-                            >
-                                <path d="M6 2h12v20l-6-3-6 3z"></path>
-                            </svg>
-
-                        </div>
-
-                        <h3>
-                            Venta vacía
-                        </h3>
-
-                        <p>
-                            Selecciona productos para comenzar.
-                        </p>
-
-                    </div>
-
-                </div>
-
-
-                <div class="sale-summary">
-
-                    <div class="summary-row">
-                        <span>Neto</span>
-                        <strong>$0</strong>
-                    </div>
-
-                    <div class="summary-row">
-                        <span>IVA</span>
-                        <strong>$0</strong>
-                    </div>
-
-                    <div class="summary-total">
-                        <span>Total</span>
-                        <strong>$0</strong>
                     </div>
 
                 </div>
 
 
                 <button
-                    type="button"
+                    type="submit"
                     class="charge-button"
                     disabled
                 >
@@ -860,7 +781,7 @@ Caja | Mabri POS
                     </strong>
                 </button>
 
-            {% endif %}
+            </form>
 
         </aside>
 
@@ -932,6 +853,7 @@ Caja | Mabri POS
                             min="0"
                             step="1"
                             placeholder="Ingresa el efectivo disponible"
+                            data-calc-target
                             required
                         >
 

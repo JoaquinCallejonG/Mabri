@@ -1,6 +1,7 @@
 from sqlalchemy.orm import Session
 
 from app.models.inventario import MovimientoInventario
+from app.models.producto import Producto
 from app.repositories.movimiento_inventario_repository import (
     MovimientoInventarioRepository,
 )
@@ -13,22 +14,28 @@ TIPOS_MOVIMIENTO_VALIDOS = {"entrada", "salida", "ajuste"}
 class InventarioService:
     """
     Única puerta de entrada para modificar el stock de un producto.
-
-    Ningún otro módulo (Ventas, Compras, Caja, ni las propias rutas)
-    debe escribir directamente en `Producto.stock`. Todo cambio de
-    stock pasa por aquí y queda, en la misma transacción, registrado
-    como un movimiento trazable.
     """
 
     @staticmethod
-    def registrar_movimiento(
+    def _aplicar_movimiento(
         db: Session,
         producto_id: int,
         tipo: str,
         cantidad: int,
         usuario_id: int,
         motivo: str | None = None,
-    ) -> MovimientoInventario:
+    ) -> tuple[Producto, MovimientoInventario]:
+        """
+        Igual que `registrar_movimiento`, pero SIN hacer commit.
+
+        Existe para que otros services (VentaService, y en el futuro
+        FacturaService) puedan descontar/aumentar stock como parte de
+        su propia transacción, sin romper la regla de "todo o nada"
+        de la sección 9 del roadmap. `registrar_movimiento()` sigue
+        siendo el único punto de entrada para el flujo manual de
+        Inventario (con su propio commit).
+        """
+
         if tipo not in TIPOS_MOVIMIENTO_VALIDOS:
             raise ValueError(
                 f"Tipo de movimiento inválido: {tipo!r}. "
@@ -56,11 +63,9 @@ class InventarioService:
                     f"hay {stock_anterior} unidades y se intentan "
                     f"retirar {cantidad}."
                 )
-        else:  # ajuste: la cantidad ingresada reemplaza el stock total
+        else:  # ajuste
             stock_nuevo = cantidad
 
-        # Se modifica el producto y se crea el movimiento dentro de la
-        # misma transacción: o quedan ambos cambios, o no queda ninguno.
         producto.stock = stock_nuevo
 
         movimiento = MovimientoInventario(
@@ -75,6 +80,23 @@ class InventarioService:
 
         MovimientoInventarioRepository.crear(db, movimiento)
 
+        return producto, movimiento
+
+    @staticmethod
+    def registrar_movimiento(
+        db: Session,
+        producto_id: int,
+        tipo: str,
+        cantidad: int,
+        usuario_id: int,
+        motivo: str | None = None,
+    ) -> MovimientoInventario:
+        """Uso manual (pantalla de Inventario): confirma su propia transacción."""
+
+        producto, movimiento = InventarioService._aplicar_movimiento(
+            db, producto_id, tipo, cantidad, usuario_id, motivo
+        )
+
         db.commit()
         db.refresh(producto)
         db.refresh(movimiento)
@@ -82,17 +104,11 @@ class InventarioService:
         return movimiento
 
     @staticmethod
-    def listar_movimientos(
-        db: Session,
-        limite: int = 20,
-    ) -> list[MovimientoInventario]:
+    def listar_movimientos(db: Session, limite: int = 20) -> list[MovimientoInventario]:
         return MovimientoInventarioRepository.listar_ultimos(db, limite)
 
     @staticmethod
     def listar_movimientos_de_producto(
-        db: Session,
-        producto_id: int,
+        db: Session, producto_id: int
     ) -> list[MovimientoInventario]:
-        return MovimientoInventarioRepository.listar_por_producto(
-            db, producto_id
-        )
+        return MovimientoInventarioRepository.listar_por_producto(db, producto_id)

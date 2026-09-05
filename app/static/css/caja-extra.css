@@ -1,0 +1,158 @@
+/* ============================================================
+   caja-extra.css
+   Estilos nuevos para: filas del carrito, calculadora rápida.
+   Impórtalo en templates/caja/index.html, DESPUÉS de caja.css:
+
+   <link rel="stylesheet" href="{{ url_for('static', path='css/caja-extra.css') }}">
+
+   No reemplaza caja.css, solo agrega lo que faltaba para las piezas
+   nuevas (carrito real y calculadora) que caja.css no tenía porque
+   antes no existían en el JS.
+   ============================================================ */
+
+.cart-item {
+    display: grid;
+    grid-template-columns: 1fr auto auto auto;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--border-color, #e5e5e5);
+}
+
+.cart-item__info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.cart-item__info span {
+    font-size: 0.8rem;
+    opacity: 0.7;
+}
+
+.cart-item [data-remove-item] {
+    border: none;
+    background: transparent;
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0.6;
+}
+
+.cart-item [data-remove-item]:hover {
+    opacity: 1;
+}
+
+.close-shift-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.25rem;
+}
+
+.close-shift-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: #dc2626;
+    color: #fff;
+    border: none;
+    font-weight: 600;
+    padding: 0.65rem 1.1rem;
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.close-shift-button:hover {
+    background: #b91c1c;
+}
+
+.close-shift-button svg {
+    width: 18px;
+    height: 18px;
+}
+
+.close-shift-hint {
+    opacity: 0.65;
+    font-size: 0.75rem;
+}
+
+.calc-trigger {
+    margin-left: 0.4rem;
+    border: 1px solid var(--border-color, #d0d0d0);
+    background: transparent;
+    border-radius: 6px;
+    padding: 0.25rem 0.5rem;
+    cursor: pointer;
+    font-size: 0.95rem;
+}
+
+.calc-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.calc-overlay[hidden] {
+    display: none;
+}
+
+.calc-box {
+    background: var(--surface-color, #fff);
+    border-radius: 12px;
+    padding: 1rem;
+    width: min(280px, 90vw);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+.calc-display {
+    text-align: right;
+    font-size: 1.5rem;
+    padding: 0.75rem;
+    margin-bottom: 0.75rem;
+    background: var(--background-muted, #f4f4f4);
+    border-radius: 8px;
+    min-height: 1.8rem;
+    overflow-x: auto;
+    white-space: nowrap;
+}
+
+.calc-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.4rem;
+    margin-bottom: 0.75rem;
+}
+
+.calc-grid button {
+    padding: 0.75rem 0;
+    font-size: 1.05rem;
+    border-radius: 8px;
+    border: 1px solid var(--border-color, #d0d0d0);
+    background: var(--surface-color, #fff);
+    cursor: pointer;
+}
+
+.calc-grid button:active {
+    background: var(--background-muted, #f0f0f0);
+}
+
+.calc-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.calc-actions .button {
+    flex: 1;
+}
+
+.modal[open] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}

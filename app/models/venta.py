@@ -1,0 +1,100 @@
+from datetime import datetime
+
+from sqlalchemy import ForeignKey, Integer, String, func, text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.database import Base
+
+
+class Venta(Base):
+    """
+    Cabecera de una venta. El detalle producto por producto vive en
+    VentaDetalle. No se borra ni se edita una venta ya completada: si
+    hay que anularla, se usa `VentaService.anular_venta()`, que cambia
+    `estado` a "anulada" y revierte inventario/caja — nunca se borra
+    la fila (sección 8, punto 10 del Prompt Maestro).
+    """
+
+    __tablename__ = "ventas"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    usuario_id: Mapped[int] = mapped_column(
+        ForeignKey("usuarios.id"),
+        nullable=False,
+    )
+
+    # Vincula la venta a la sesión de caja en la que se realizó.
+    # Decisión confirmada (sección 5.1 de la revisión): se agrega
+    # para no depender de una aproximación por fecha.
+    caja_sesion_id: Mapped[int | None] = mapped_column(
+        ForeignKey("caja_sesiones.id"),
+        nullable=True,
+        index=True,
+    )
+
+    # Número correlativo de boleta. Usa una secuencia propia
+    # (`boleta_numero_seq`), independiente del id interno, para poder
+    # reiniciarla o llevarla por separado en el futuro sin tocar la
+    # numeración de filas. Se asigna automáticamente por PostgreSQL:
+    # no se setea a mano en el código (ver VentaService.crear_venta).
+    numero_boleta: Mapped[int] = mapped_column(
+        Integer,
+        server_default=text("nextval('boleta_numero_seq')"),
+        nullable=False,
+        unique=True,
+    )
+
+    subtotal: Mapped[int] = mapped_column(Integer, nullable=False)
+    descuento: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    total: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    metodo_pago: Mapped[str] = mapped_column(String(30), nullable=False)
+    # efectivo | debito | credito | transferencia
+
+    monto_recibido: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    estado: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="completada"
+    )
+    # completada | anulada
+
+    fecha_venta: Mapped[datetime] = mapped_column(server_default=func.now())
+
+    def __repr__(self) -> str:
+        return (
+            f"Venta(id={self.id!r}, numero_boleta={self.numero_boleta!r}, "
+            f"total={self.total!r}, estado={self.estado!r})"
+        )
+
+
+class VentaDetalle(Base):
+    """
+    Línea de una venta. `precio_unitario` queda congelado al momento
+    de la venta (no se recalcula si el producto cambia de precio
+    después). No incluye `costo_unitario` porque la tabla real
+    `venta_detalles` todavía no tiene esa columna — sigue como
+    decisión pendiente (no fue parte de los 5 puntos confirmados),
+    ver sección 5.2 de la revisión original.
+    """
+
+    __tablename__ = "venta_detalles"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    venta_id: Mapped[int] = mapped_column(
+        ForeignKey("ventas.id"), nullable=False, index=True
+    )
+    producto_id: Mapped[int] = mapped_column(
+        ForeignKey("productos.id"), nullable=False, index=True
+    )
+
+    cantidad: Mapped[int] = mapped_column(Integer, nullable=False)
+    precio_unitario: Mapped[int] = mapped_column(Integer, nullable=False)
+    subtotal: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    def __repr__(self) -> str:
+        return (
+            f"VentaDetalle(venta_id={self.venta_id!r}, "
+            f"producto_id={self.producto_id!r}, cantidad={self.cantidad!r})"
+        )
