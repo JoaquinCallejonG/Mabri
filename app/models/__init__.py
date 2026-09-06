@@ -3,6 +3,8 @@ from app.models.producto import Producto
 from app.models.inventario import MovimientoInventario
 from app.models.venta import Venta, VentaDetalle
 from app.models.caja import CajaSesion, CajaMovimiento
+from app.models.proveedor import Proveedor
+from app.models.factura import FacturaCompra, FacturaDetalle
 
 __all__ = [
     "Usuario",
@@ -12,4 +14,7 @@ __all__ = [
     "VentaDetalle",
     "CajaSesion",
     "CajaMovimiento",
+    "Proveedor",
+    "FacturaCompra",
+    "FacturaDetalle",
 ]
