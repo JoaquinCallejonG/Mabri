@@ -1,0 +1,288 @@
+{% extends "base.html" %}
+
+
+{% block title %}
+{{ proveedor.nombre }} | Proveedores | Mabri POS
+{% endblock %}
+
+
+{% block extra_css %}
+<link
+    rel="stylesheet"
+    href="{{ url_for('static', path='css/facturas.css') }}"
+>
+<link
+    rel="stylesheet"
+    href="{{ url_for('static', path='css/facturas-extra.css') }}"
+>
+{% endblock %}
+
+
+{% block content %}
+
+{% set facturas_lista = facturas | default([]) %}
+{% set resumen_proveedor = resumen | default({}) %}
+
+
+<section class="invoices-page">
+
+
+    <!-- =====================================================
+         ENCABEZADO
+    ====================================================== -->
+
+    <header class="invoices-header">
+
+        <div>
+            <p class="invoices-eyebrow">
+                <a href="/proveedores">← Proveedores</a>
+            </p>
+
+            <h1>
+                {{ proveedor.nombre }}
+            </h1>
+
+            <p>
+                {{ proveedor.rut }}
+                {% if proveedor.direccion %} — {{ proveedor.direccion }}{% endif %}
+            </p>
+        </div>
+
+    </header>
+
+
+    {% if mensaje %}
+        <div class="page-alert page-alert--success">
+            {{ mensaje }}
+        </div>
+    {% endif %}
+
+    {% if error %}
+        <div class="page-alert page-alert--error">
+            {{ error }}
+        </div>
+    {% endif %}
+
+
+    <!-- =====================================================
+         INDICADORES
+    ====================================================== -->
+
+    <section class="invoice-stats">
+
+        <article class="invoice-stat">
+            <span>Facturas</span>
+            <strong>{{ resumen_proveedor.get("cantidad_facturas", 0) }}</strong>
+            <small>Registradas con este proveedor</small>
+        </article>
+
+        <article class="invoice-stat">
+            <span>Pendientes</span>
+            <strong>{{ resumen_proveedor.get("pendientes", 0) }}</strong>
+            <small>Sin marcar como pagadas</small>
+        </article>
+
+        <article class="invoice-stat">
+            <span>Pagadas</span>
+            <strong>{{ resumen_proveedor.get("pagadas", 0) }}</strong>
+            <small>Ciclo completo</small>
+        </article>
+
+        <article class="invoice-stat invoice-stat--highlight">
+            <span>Total comprado</span>
+            <strong>
+                ${{ "{:,.0f}".format(
+                    resumen_proveedor.get("total_comprado", 0)
+                ).replace(",", ".") }}
+            </strong>
+            <small>Suma de facturas no anuladas</small>
+        </article>
+
+    </section>
+
+
+    <!-- =====================================================
+         DATOS DEL PROVEEDOR (editar)
+    ====================================================== -->
+
+    <section class="invoices-panel">
+
+        <div class="invoices-panel__heading">
+            <div>
+                <h2>Datos del proveedor</h2>
+                <p>Los cambios se guardan de inmediato.</p>
+            </div>
+        </div>
+
+        <form
+            method="post"
+            action="/proveedores/{{ proveedor.id }}/editar"
+            class="providers-form"
+            style="margin: 0 24px 24px;"
+        >
+
+            <input type="hidden" name="origen" value="/proveedores/{{ proveedor.id }}">
+
+            <div class="form-field">
+                <label for="edit-provider-name">Nombre <span>*</span></label>
+                <input id="edit-provider-name" name="nombre" type="text" value="{{ proveedor.nombre }}" required>
+            </div>
+
+            <div class="form-field">
+                <label for="edit-provider-rut">RUT <span>*</span></label>
+                <input id="edit-provider-rut" name="rut" type="text" value="{{ proveedor.rut }}" required>
+            </div>
+
+            <div class="form-field">
+                <label for="edit-provider-phone">Teléfono</label>
+                <input id="edit-provider-phone" name="telefono" type="text" value="{{ proveedor.telefono or '' }}">
+            </div>
+
+            <div class="form-field">
+                <label for="edit-provider-email">Correo</label>
+                <input id="edit-provider-email" name="email" type="email" value="{{ proveedor.email or '' }}">
+            </div>
+
+            <div class="form-field form-field--wide">
+                <label for="edit-provider-address">Dirección</label>
+                <input id="edit-provider-address" name="direccion" type="text" value="{{ proveedor.direccion or '' }}">
+            </div>
+
+            <div class="form-field form-field--wide">
+                <label for="edit-provider-description">Notas</label>
+                <input id="edit-provider-description" name="descripcion" type="text" value="{{ proveedor.descripcion or '' }}">
+            </div>
+
+            <div class="form-field form-field--wide">
+                <button type="submit" class="button button--primary">
+                    Guardar cambios
+                </button>
+            </div>
+
+        </form>
+
+    </section>
+
+
+    <!-- =====================================================
+         HISTORIAL DE FACTURAS
+    ====================================================== -->
+
+    <section class="invoices-panel">
+
+        <div class="invoices-panel__heading">
+            <div>
+                <h2>Historial de compras</h2>
+                <p>Todas las facturas registradas con este proveedor.</p>
+            </div>
+
+            <span>
+                {{ facturas_lista | length }} facturas
+            </span>
+        </div>
+
+        {% if facturas_lista %}
+
+            <div class="invoices-table-wrapper">
+
+                <table class="invoices-table">
+
+                    <thead>
+                        <tr>
+                            <th>Factura</th>
+                            <th>Emisión</th>
+                            <th>Neto</th>
+                            <th>IVA</th>
+                            <th>Total</th>
+                            <th>Estado</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for factura in facturas_lista %}
+
+                            <tr>
+
+                                <td>Nº {{ factura.numero_factura }}</td>
+
+                                <td>{{ factura.fecha_emision }}</td>
+
+                                <td>
+                                    ${{ "{:,.0f}".format(factura.monto_neto).replace(",", ".") }}
+                                </td>
+
+                                <td>
+                                    ${{ "{:,.0f}".format(factura.iva).replace(",", ".") }}
+                                </td>
+
+                                <td>
+                                    <strong>
+                                        ${{ "{:,.0f}".format(factura.monto_total).replace(",", ".") }}
+                                    </strong>
+                                </td>
+
+                                <td>
+                                    <span class="invoice-status invoice-status--{{ factura.estado }}">
+                                        {{ factura.estado | capitalize }}
+                                    </span>
+                                </td>
+
+                            </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        {% else %}
+
+            <div class="invoices-empty">
+                <h3>
+                    Sin facturas todavía
+                </h3>
+
+                <p>
+                    Registra una desde <a href="/facturas">Facturas</a> y elige este proveedor.
+                </p>
+            </div>
+
+        {% endif %}
+
+    </section>
+
+
+    <!-- =====================================================
+         DESACTIVAR
+    ====================================================== -->
+
+    <section class="invoices-panel">
+
+        <div class="invoices-panel__heading">
+            <div>
+                <h2>Zona de riesgo</h2>
+                <p>Desactivar no borra el historial ni las facturas ya registradas — solo deja de aparecer al crear nuevas.</p>
+            </div>
+        </div>
+
+        <form
+            method="post"
+            action="/proveedores/{{ proveedor.id }}/eliminar"
+            style="margin: 0 24px 24px;"
+            onsubmit="return confirm('¿Desactivar a {{ proveedor.nombre }}? Podrás seguir viendo su historial, pero no aparecerá al registrar nuevas facturas.');"
+        >
+            <input type="hidden" name="origen" value="/proveedores">
+
+            <button type="submit" class="button button--danger">
+                Desactivar proveedor
+            </button>
+        </form>
+
+    </section>
+
+</section>
+
+{% endblock %}

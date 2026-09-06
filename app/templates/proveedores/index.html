@@ -1,0 +1,315 @@
+{% extends "base.html" %}
+
+
+{% block title %}
+Proveedores | Mabri POS
+{% endblock %}
+
+
+{% block extra_css %}
+<link
+    rel="stylesheet"
+    href="{{ url_for('static', path='css/facturas.css') }}"
+>
+<link
+    rel="stylesheet"
+    href="{{ url_for('static', path='css/facturas-extra.css') }}"
+>
+{% endblock %}
+
+
+{% block content %}
+
+{% set proveedores_lista = proveedores | default([]) %}
+{% set resumen_proveedores = resumen | default({}) %}
+
+
+<section class="invoices-page">
+
+
+    <!-- =====================================================
+         ENCABEZADO
+    ====================================================== -->
+
+    <header class="invoices-header">
+
+        <div>
+            <p class="invoices-eyebrow">
+                Compras y proveedores
+            </p>
+
+            <h1>
+                Proveedores
+            </h1>
+
+            <p>
+                Catálogo de proveedores con el historial de compras
+                de cada uno. Para agregar líneas de una nueva factura,
+                hazlo desde <a href="/facturas">Facturas</a>.
+            </p>
+        </div>
+
+        <div class="invoices-header__actions">
+
+            <a href="/facturas" class="button button--secondary button--large">
+                Ir a Facturas
+            </a>
+
+        </div>
+
+    </header>
+
+
+    <!-- =====================================================
+         MENSAJES
+    ====================================================== -->
+
+    {% if mensaje %}
+        <div class="page-alert page-alert--success">
+            {{ mensaje }}
+        </div>
+    {% endif %}
+
+    {% if error %}
+        <div class="page-alert page-alert--error">
+            {{ error }}
+        </div>
+    {% endif %}
+
+
+    <!-- =====================================================
+         INDICADORES
+    ====================================================== -->
+
+    <section class="invoice-stats">
+
+        <article class="invoice-stat">
+            <span>Proveedores activos</span>
+
+            <strong>
+                {{ resumen_proveedores.get("cantidad_proveedores", 0) }}
+            </strong>
+
+            <small>
+                En tu catálogo
+            </small>
+        </article>
+
+
+        <article class="invoice-stat">
+            <span>Con compras registradas</span>
+
+            <strong>
+                {{ resumen_proveedores.get("con_compras", 0) }}
+            </strong>
+
+            <small>
+                Al menos una factura
+            </small>
+        </article>
+
+
+        <article class="invoice-stat invoice-stat--highlight">
+            <span>Total comprado</span>
+
+            <strong>
+                ${{ "{:,.0f}".format(
+                    resumen_proveedores.get("total_comprado", 0)
+                ).replace(",", ".") }}
+            </strong>
+
+            <small>
+                Suma de facturas no anuladas
+            </small>
+        </article>
+
+    </section>
+
+
+    <!-- =====================================================
+         FORMULARIO RÁPIDO: NUEVO PROVEEDOR
+    ====================================================== -->
+
+    <section class="invoices-panel">
+
+        <div class="invoices-panel__heading">
+            <div>
+                <h2>Agregar proveedor</h2>
+                <p>Queda disponible de inmediato al registrar una factura.</p>
+            </div>
+        </div>
+
+        <form method="post" action="/proveedores/crear" class="providers-form" style="margin: 0 24px 24px;">
+
+            <input type="hidden" name="origen" value="/proveedores">
+
+            <div class="form-field">
+                <label for="new-provider-name">Nombre <span>*</span></label>
+                <input id="new-provider-name" name="nombre" type="text" required>
+            </div>
+
+            <div class="form-field">
+                <label for="new-provider-rut">RUT <span>*</span></label>
+                <input id="new-provider-rut" name="rut" type="text" placeholder="76.123.456-7" required>
+            </div>
+
+            <div class="form-field">
+                <label for="new-provider-phone">Teléfono</label>
+                <input id="new-provider-phone" name="telefono" type="text">
+            </div>
+
+            <div class="form-field">
+                <label for="new-provider-email">Correo</label>
+                <input id="new-provider-email" name="email" type="email">
+            </div>
+
+            <div class="form-field form-field--wide">
+                <label for="new-provider-address">Dirección</label>
+                <input id="new-provider-address" name="direccion" type="text">
+            </div>
+
+            <div class="form-field form-field--wide">
+                <button type="submit" class="button button--primary">
+                    + Agregar proveedor
+                </button>
+            </div>
+
+        </form>
+
+    </section>
+
+
+    <!-- =====================================================
+         LISTADO
+    ====================================================== -->
+
+    <section class="invoices-panel">
+
+        <div class="invoices-panel__heading">
+
+            <div>
+                <h2>
+                    Catálogo
+                </h2>
+
+                <p>
+                    Click en "Ver detalle" para el historial completo de compras.
+                </p>
+            </div>
+
+            <span>
+                {{ proveedores_lista | length }} proveedores
+            </span>
+
+        </div>
+
+
+        {% if proveedores_lista %}
+
+            <div class="invoices-table-wrapper">
+
+                <table class="invoices-table">
+
+                    <thead>
+                        <tr>
+                            <th>Proveedor</th>
+                            <th>Contacto</th>
+                            <th>Facturas</th>
+                            <th>Total comprado</th>
+                            <th>Última compra</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for proveedor in proveedores_lista %}
+
+                            <tr>
+
+                                <td>
+                                    <strong>
+                                        {{ proveedor.nombre }}
+                                    </strong>
+
+                                    <small>
+                                        {{ proveedor.rut }}
+                                    </small>
+                                </td>
+
+                                <td>
+                                    {{ proveedor.telefono or proveedor.email or "—" }}
+                                </td>
+
+                                <td>
+                                    <span class="invoice-lines-badge">
+                                        {{ proveedor.cantidad_facturas }}
+                                        {{ "factura" if proveedor.cantidad_facturas == 1 else "facturas" }}
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <strong>
+                                        ${{ "{:,.0f}".format(
+                                            proveedor.total_comprado
+                                        ).replace(",", ".") }}
+                                    </strong>
+                                </td>
+
+                                <td>
+                                    {{ proveedor.ultima_compra or "Sin compras" }}
+                                </td>
+
+                                <td>
+                                    <div class="table-actions">
+
+                                        <a
+                                            href="/proveedores/{{ proveedor.id }}"
+                                            class="table-action"
+                                        >
+                                            Ver detalle
+                                        </a>
+
+                                        <form
+                                            method="post"
+                                            action="/proveedores/{{ proveedor.id }}/eliminar"
+                                            class="table-action-form"
+                                        >
+                                            <input type="hidden" name="origen" value="/proveedores">
+                                            <button type="submit" class="table-action table-action--danger">
+                                                Desactivar
+                                            </button>
+                                        </form>
+
+                                    </div>
+                                </td>
+
+                            </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        {% else %}
+
+            <div class="invoices-empty">
+                <h3>
+                    No hay proveedores registrados
+                </h3>
+
+                <p>
+                    Usa el formulario de arriba para agregar el primero.
+                </p>
+            </div>
+
+        {% endif %}
+
+    </section>
+
+</section>
+
+{% endblock %}
