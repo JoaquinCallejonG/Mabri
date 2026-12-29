@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_escaner.html" import boton_escanear %}
 
 
 {% block title %}
@@ -174,7 +175,7 @@ Productos | Mabri POS
 
         <div class="products-toolbar">
 
-            <div class="products-search">
+            <div class="products-search con-escaner">
 
                 <svg
                     viewBox="0 0 24 24"
@@ -193,6 +194,8 @@ Productos | Mabri POS
                     placeholder="Buscar por nombre, código o categoría"
                     autocomplete="off"
                 >
+
+                {{ boton_escanear(en="#products-search") }}
 
             </div>
 
@@ -572,11 +575,16 @@ Productos | Mabri POS
                         Código de barras
                     </label>
 
-                    <input
-                        id="create-code"
-                        name="codigo_barras"
-                        type="text"
-                    >
+                    <div class="con-escaner">
+                        <input
+                            id="create-code"
+                            name="codigo_barras"
+                            type="text"
+                            maxlength="50"
+                            autocomplete="off"
+                        >
+                        {{ boton_escanear(en="#create-code") }}
+                    </div>
 
                 </div>
 
@@ -821,11 +829,16 @@ Productos | Mabri POS
                         Código de barras
                     </label>
 
-                    <input
-                        id="edit-code"
-                        name="codigo_barras"
-                        type="text"
-                    >
+                    <div class="con-escaner">
+                        <input
+                            id="edit-code"
+                            name="codigo_barras"
+                            type="text"
+                            maxlength="50"
+                            autocomplete="off"
+                        >
+                        {{ boton_escanear(en="#edit-code") }}
+                    </div>
 
                 </div>
 
@@ -1077,6 +1090,7 @@ Productos | Mabri POS
 
 
 {% block extra_js %}
+<script src="{{ url_for('static', path='js/escaner.js') }}" defer></script>
 <script
     src="{{ url_for('static', path='js/productos.js') }}"
     defer

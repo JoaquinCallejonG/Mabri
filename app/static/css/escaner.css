@@ -1,0 +1,236 @@
+/* ESCÁNER CON CÁMARA (js/escaner.js y templates/_escaner.html) */
+
+.boton-escanear {
+    display: inline-grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    color: var(--principal);
+    background: transparent;
+    border: 0;
+    border-radius: var(--radio-chico);
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: var(--peso-boton);
+    cursor: pointer;
+}
+
+.boton-escanear:hover {
+    background: var(--principal-suave);
+}
+
+.boton-escanear:focus-visible,
+.escaner button:focus-visible,
+.escaner label:focus-within {
+    outline: 2px solid var(--principal);
+    outline-offset: -2px;
+}
+
+.boton-escanear svg {
+    width: 24px;
+    height: 24px;
+}
+
+/* Dentro de un campo, a la derecha */
+.con-escaner {
+    position: relative;
+}
+
+.con-escaner > .boton-escanear {
+    position: absolute;
+    right: 2px;
+    bottom: 50%;
+    transform: translateY(50%);
+}
+
+.con-escaner > .boton-escanear svg {
+    position: static;
+    color: inherit;
+    transform: none;
+}
+
+.con-escaner > input,
+.con-escaner > input[type] {
+    padding-right: 50px;
+}
+
+/* En Caja es el camino principal del celular: va con texto */
+.barcode-field__control:has(.boton-escanear) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.boton-escanear--con-texto {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    width: auto;
+    margin-right: 5px;
+    padding: 0 13px;
+    background: var(--principal-suave);
+}
+
+.boton-escanear--con-texto svg,
+.barcode-field__control .boton-escanear svg {
+    margin: 0;
+    color: inherit;
+}
+
+/* Ventana */
+.escaner {
+    width: min(560px, calc(100vw - 24px));
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+    margin: auto;
+    padding: 0;
+    overflow: auto;
+    color: var(--texto);
+    background: var(--superficie);
+    border: 0;
+    border-radius: var(--radio-grande);
+    box-shadow: var(--sombra-alta);
+}
+
+.escaner::backdrop {
+    background: rgb(var(--tinta) / 0.6);
+}
+
+.escaner__encabezado {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 12px 12px 20px;
+}
+
+.escaner__encabezado h2 {
+    margin: 0;
+    font-size: 1.15rem;
+}
+
+.escaner__cerrar {
+    width: 44px;
+    height: 44px;
+    color: var(--texto-secundario);
+    background: transparent;
+    border: 0;
+    font-size: 1.5rem;
+    cursor: pointer;
+}
+
+.escaner__imagen {
+    position: relative;
+    height: min(46vh, 340px);
+    background: var(--azul-800);
+}
+
+.escaner__imagen video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.escaner__guia {
+    position: absolute;
+    inset: 18% 10%;
+    border: 3px solid var(--sobre-oscuro);
+    border-radius: var(--radio-medio);
+    opacity: 0;
+}
+
+.escaner--activo .escaner__guia {
+    opacity: 0.85;
+}
+
+.escaner__estado {
+    min-height: 3.6em;
+    margin: 0;
+    padding: 12px 20px;
+    font-size: 0.98rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.escaner__estado--ok {
+    color: var(--exito);
+    background: var(--exito-suave);
+    font-weight: var(--peso-nombre);
+}
+
+.escaner__estado--error {
+    color: var(--error-oscuro);
+    background: var(--error-suave);
+}
+
+.escaner__acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px 16px 16px;
+}
+
+.escaner__acciones > * {
+    position: relative;
+    display: inline-flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: 46px;
+    padding: 0 14px;
+    color: var(--principal);
+    background: var(--superficie);
+    border: 1px solid var(--borde);
+    border-radius: var(--radio-medio);
+    font: inherit;
+    font-size: 0.92rem;
+    font-weight: var(--peso-boton);
+    cursor: pointer;
+}
+
+.escaner__acciones > [hidden] {
+    display: none;
+}
+
+.escaner__acciones [aria-pressed="true"] {
+    background: var(--principal-suave);
+}
+
+.escaner__acciones [data-listo] {
+    color: var(--sobre-oscuro);
+    background: var(--principal);
+    border-color: var(--principal);
+}
+
+.escaner__acciones input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+/* Celular acostado: imagen a la izquierda, lo demás a la derecha */
+@media (max-height: 480px) and (min-width: 600px) {
+    .escaner[open] {
+        display: grid;
+        grid-template: auto auto 1fr / 1.2fr 1fr;
+        width: min(820px, calc(100vw - 24px));
+    }
+
+    .escaner__imagen {
+        grid-area: 1 / 1 / -1 / 2;
+        height: 100%;
+        min-height: calc(100dvh - 24px);
+    }
+
+    .escaner__encabezado,
+    .escaner__estado,
+    .escaner__acciones {
+        grid-column: 2;
+    }
+
+    .escaner__acciones {
+        align-content: flex-start;
+    }
+}

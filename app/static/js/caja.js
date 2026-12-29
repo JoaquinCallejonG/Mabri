@@ -107,29 +107,31 @@ document.addEventListener("DOMContentLoaded", () => {
     // CARRITO: agregar / quitar / cambiar cantidad
     // =====================================================
 
+    // Devuelve por qué no se pudo agregar, o null si quedó en la venta.
     function agregarProducto(productoId, cantidad = 1) {
         const producto = catalogoProductos.get(String(productoId));
 
-        if (!producto) {
-            console.warn("Producto no encontrado en el catálogo:", productoId);
-            return;
-        }
+        if (!producto) return "Ese producto ya no está en el catálogo.";
 
         const existente = carrito.get(producto.id);
         const cantidadActual = existente ? existente.cantidad : 0;
         const nuevaCantidad = cantidadActual + cantidad;
 
         if (nuevaCantidad > producto.stock) {
-            Avisos.mostrar(
-                `Solo hay ${producto.stock} unidades disponibles de ` +
-                    `"${producto.nombre}".`
-            );
-            return;
+            return producto.stock > 0
+                ? `Solo hay ${producto.stock} unidades disponibles de "${producto.nombre}".`
+                : `"${producto.nombre}" no tiene stock.`;
         }
 
         carrito.set(producto.id, { producto, cantidad: nuevaCantidad });
         ultimoProductoAgregadoId = producto.id;
         renderizarCarrito();
+        return null;
+    }
+
+    function agregarOAvisar(productoId) {
+        const problema = agregarProducto(productoId);
+        if (problema) Avisos.mostrar(problema);
     }
 
     function cambiarCantidad(productoId, delta) {
@@ -158,7 +160,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     document.querySelectorAll("[data-add-product]").forEach((boton) => {
         boton.addEventListener("click", () => {
-            agregarProducto(boton.dataset.productId, 1);
+            agregarOAvisar(boton.dataset.productId);
         });
     });
 
@@ -200,8 +202,10 @@ document.addEventListener("DOMContentLoaded", () => {
     // escaneo, tal como pide la sección 6 del roadmap.
 
     function buscarPorCodigoBarras(codigo) {
+        const buscado = Escaner.normalizar(codigo);
+
         for (const producto of catalogoProductos.values()) {
-            if (producto.codigo && producto.codigo === codigo) {
+            if (producto.codigo && Escaner.normalizar(producto.codigo) === buscado) {
                 return producto;
             }
         }
@@ -224,7 +228,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (!producto) {
                 Avisos.mostrar(`No se encontró ningún producto con el código ${codigo}.`);
             } else {
-                agregarProducto(producto.id, 1);
+                agregarOAvisar(producto.id);
             }
 
             barcodeInput.focus();
@@ -234,6 +238,30 @@ document.addEventListener("DOMContentLoaded", () => {
         // vendiendo, tal como recomienda el roadmap.
         barcodeInput.focus();
     }
+
+    // La cámara del celular o la webcam: un producto tras otro.
+    document.querySelector("#escanear-venta")?.addEventListener("click", () => {
+        Escaner.abrir({
+            titulo: "Escanear productos",
+            continuo: true,
+            alLeer(codigo) {
+                const producto = buscarPorCodigoBarras(codigo);
+                if (!producto) {
+                    return { ok: false, texto: `Ningún producto tiene el código ${codigo}.` };
+                }
+
+                const problema = agregarProducto(producto.id);
+                if (problema) return { ok: false, texto: problema };
+
+                const { cantidad } = carrito.get(producto.id);
+                return {
+                    ok: true,
+                    texto: `${producto.nombre}: ${cantidad} en la venta. ` +
+                        `Total ${formatearMonto(calcularTotales().total)}.`,
+                };
+            },
+        });
+    });
 
 
     // =====================================================
@@ -318,6 +346,29 @@ document.addEventListener("DOMContentLoaded", () => {
 
         actualizarVuelto();
         guardarVenta();
+        actualizarBarraVenta(totales.total);
+    }
+
+    // Barra de abajo en celular y tableta: cuánto va, mientras la venta no se ve.
+    const barraVenta = document.querySelector("[data-barra-venta]");
+    const panelVenta = document.querySelector("#venta-actual");
+    let ventaALaVista = false;
+
+    function actualizarBarraVenta(total) {
+        if (!barraVenta) return;
+        const unidades = [...carrito.values()].reduce((suma, item) => suma + item.cantidad, 0);
+
+        barraVenta.hidden = unidades === 0 || ventaALaVista;
+        barraVenta.querySelector("[data-barra-cantidad]").textContent =
+            unidades === 1 ? "1 producto" : `${unidades} productos`;
+        barraVenta.querySelector("[data-barra-total]").textContent = formatearMonto(total);
+    }
+
+    if (barraVenta && panelVenta) {
+        new IntersectionObserver(([entrada]) => {
+            ventaALaVista = entrada.isIntersecting;
+            actualizarBarraVenta(calcularTotales().total);
+        }).observe(panelVenta);
     }
 
     // Vuelto en vivo. En rojo si lo recibido todavía no alcanza.

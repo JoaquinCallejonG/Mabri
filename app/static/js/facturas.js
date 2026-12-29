@@ -307,6 +307,28 @@ document.addEventListener("DOMContentLoaded", () => {
         renderizarResultadosBusqueda(resultados);
     });
 
+    // Con la cámara, cada lectura suma una unidad a la factura.
+    document.getElementById("escanear-factura")?.addEventListener("click", () => {
+        Escaner.abrir({
+            titulo: "Escanear productos de la factura",
+            continuo: true,
+            alLeer(codigo) {
+                const producto = catalogoProductos.find(
+                    (p) => p.codigo_barras && Escaner.normalizar(p.codigo_barras) === codigo
+                );
+                if (!producto) {
+                    return {
+                        ok: false,
+                        texto: `Ningún producto tiene el código ${codigo}. Créalo primero en Productos.`,
+                    };
+                }
+                agregarLinea(producto.id);
+                const linea = lineas.find((l) => l.producto_id === producto.id);
+                return { ok: true, texto: `${producto.nombre}: ${linea.cantidad} en la factura.` };
+            },
+        });
+    });
+
     document.addEventListener("click", (event) => {
         if (
             lineProductResults &&

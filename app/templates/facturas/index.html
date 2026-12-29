@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_escaner.html" import boton_escanear %}
 
 
 {% block title %}
@@ -693,7 +694,7 @@ Facturas | Mabri POS
                     <p>Busca un producto del catálogo, indica cuántas unidades trae y a qué costo.</p>
                 </div>
 
-                <div class="invoice-lines__picker">
+                <div class="invoice-lines__picker con-escaner">
 
                     <input
                         type="search"
@@ -701,6 +702,8 @@ Facturas | Mabri POS
                         placeholder="Buscar producto por nombre o código de barras"
                         autocomplete="off"
                     >
+
+                    {{ boton_escanear(id="escanear-factura") }}
 
                     <div id="line-product-results" class="invoice-lines__results" hidden></div>
 
@@ -1010,6 +1013,7 @@ Facturas | Mabri POS
 
 
 {% block extra_js %}
+<script src="{{ url_for('static', path='js/escaner.js') }}" defer></script>
 <script src="{{ url_for('static', path='js/proveedores.js') }}" defer></script>
 <script
     src="{{ url_for('static', path='js/facturas.js') }}"
