@@ -8,13 +8,15 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import get_settings
 from app.routes import (
-    auth, 
-    dashboard, 
-    health, 
-    caja, 
-    productos, 
-    inventario, 
-    facturas )
+    auth,
+    dashboard,
+    health,
+    caja,
+    productos,
+    inventario,
+    facturas,
+    proveedores,
+)
 
 
 settings = get_settings()
@@ -63,6 +65,7 @@ app.include_router(dashboard.router)
 app.include_router(caja.router)
 app.include_router(productos.router)
 app.include_router(facturas.router)
+app.include_router(proveedores.router)
 app.include_router(inventario.router)
 
 

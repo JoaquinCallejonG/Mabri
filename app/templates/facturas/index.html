@@ -11,6 +11,10 @@ Facturas | Mabri POS
     rel="stylesheet"
     href="{{ url_for('static', path='css/facturas.css') }}"
 >
+<link
+    rel="stylesheet"
+    href="{{ url_for('static', path='css/facturas-extra.css') }}"
+>
 {% endblock %}
 
 
@@ -18,6 +22,7 @@ Facturas | Mabri POS
 
 {% set facturas_lista = facturas | default([]) %}
 {% set resumen_facturas = resumen | default({}) %}
+{% set proveedores_lista = proveedores | default([]) %}
 
 
 <section class="invoices-page">
@@ -39,20 +44,32 @@ Facturas | Mabri POS
             </h1>
 
             <p>
-                Registra facturas, controla sus montos y revisa
-                los documentos pendientes de pago.
+                Registra facturas de compra línea por línea: cada
+                línea entra al inventario como un lote FIFO propio,
+                con su costo real de esa compra.
             </p>
         </div>
 
+        <div class="invoices-header__actions">
 
-        <button
-            type="button"
-            class="button button--primary button--large"
-            data-open-invoice-modal
-        >
-            <span class="button__icon">+</span>
-            Registrar factura
-        </button>
+            <button
+                type="button"
+                class="button button--secondary button--large"
+                data-open-providers-modal
+            >
+                Proveedores
+            </button>
+
+            <button
+                type="button"
+                class="button button--primary button--large"
+                data-open-invoice-modal
+            >
+                <span class="button__icon">+</span>
+                Registrar factura
+            </button>
+
+        </div>
 
     </header>
 
@@ -179,6 +196,10 @@ Facturas | Mabri POS
                 <option value="vencida">
                     Vencidas
                 </option>
+
+                <option value="anulada">
+                    Anuladas
+                </option>
             </select>
 
         </div>
@@ -192,7 +213,7 @@ Facturas | Mabri POS
                 </h2>
 
                 <p>
-                    Revisa los montos, vencimientos y archivos adjuntos.
+                    Cada factura ingresó al menos un lote FIFO por línea.
                 </p>
             </div>
 
@@ -214,7 +235,7 @@ Facturas | Mabri POS
                             <th>Proveedor</th>
                             <th>Factura</th>
                             <th>Emisión</th>
-                            <th>Vencimiento</th>
+                            <th>Líneas</th>
                             <th>Neto</th>
                             <th>IVA</th>
                             <th>Total</th>
@@ -266,7 +287,10 @@ Facturas | Mabri POS
 
 
                                 <td>
-                                    {{ factura.fecha_vencimiento }}
+                                    <span class="invoice-lines-badge">
+                                        {{ factura.cantidad_lineas }}
+                                        {{ "producto" if factura.cantidad_lineas == 1 else "productos" }}
+                                    </span>
                                 </td>
 
 
@@ -313,26 +337,35 @@ Facturas | Mabri POS
                                             class="table-action"
                                             data-view-invoice
                                             data-id="{{ factura.id }}"
-                                            data-provider="{{ factura.proveedor }}"
-                                            data-number="{{ factura.numero_factura }}"
-                                            data-net="{{ factura.monto_neto }}"
-                                            data-tax="{{ factura.iva }}"
-                                            data-total="{{ factura.monto_total }}"
-                                            data-status="{{ factura.estado }}"
                                         >
                                             Ver
                                         </button>
 
+                                        {% if factura.estado == "pendiente" %}
+                                            <form
+                                                method="post"
+                                                action="/facturas/{{ factura.id }}/marcar-pagada"
+                                                class="table-action-form"
+                                            >
+                                                <button type="submit" class="table-action">
+                                                    Marcar pagada
+                                                </button>
+                                            </form>
+                                        {% endif %}
 
-                                        <button
-                                            type="button"
-                                            class="table-action table-action--danger"
-                                            data-delete-invoice
-                                            data-id="{{ factura.id }}"
-                                            data-number="{{ factura.numero_factura }}"
-                                        >
-                                            Eliminar
-                                        </button>
+                                        {% if factura.estado != "anulada" %}
+                                            <form
+                                                method="post"
+                                                action="/facturas/{{ factura.id }}/anular"
+                                                class="table-action-form"
+                                                data-confirm-anular
+                                                data-number="{{ factura.numero_factura }}"
+                                            >
+                                                <button type="submit" class="table-action table-action--danger">
+                                                    Anular
+                                                </button>
+                                            </form>
+                                        {% endif %}
 
                                     </div>
                                 </td>
@@ -370,7 +403,7 @@ Facturas | Mabri POS
                 </h3>
 
                 <p>
-                    Utiliza el botón “Registrar factura” para comenzar.
+                    Utiliza el botón "Registrar factura" para comenzar.
                 </p>
             </div>
 
@@ -384,24 +417,22 @@ Facturas | Mabri POS
     ====================================================== -->
 
     <dialog
-        class="invoice-modal"
+        class="invoice-modal invoice-modal--large"
         id="invoice-create-modal"
     >
 
         <form
             method="post"
             action="/facturas/crear"
-            enctype="multipart/form-data"
             class="invoice-modal__dialog"
             id="invoice-create-form"
-            data-demo-form
         >
 
             <div class="invoice-modal__header">
 
                 <div>
                     <span class="modal-eyebrow">
-                        Nuevo documento
+                        Nueva compra
                     </span>
 
                     <h2>
@@ -409,7 +440,9 @@ Facturas | Mabri POS
                     </h2>
 
                     <p>
-                        Ingresa los datos tributarios y adjunta el PDF.
+                        Cada línea que agregues genera su propio lote
+                        FIFO de inventario, con el costo real de esta
+                        factura.
                     </p>
                 </div>
 
@@ -433,27 +466,31 @@ Facturas | Mabri POS
                         Proveedor <span>*</span>
                     </label>
 
-                    <input
-                        id="invoice-provider"
-                        name="proveedor"
-                        type="text"
-                        required
-                    >
-                </div>
+                    <div class="provider-field">
+                        <select
+                            id="invoice-provider"
+                            name="proveedor_id"
+                            required
+                        >
+                            <option value="" disabled selected>
+                                Selecciona un proveedor
+                            </option>
 
+                            {% for proveedor in proveedores_lista %}
+                                <option value="{{ proveedor.id }}">
+                                    {{ proveedor.nombre }} — {{ proveedor.rut }}
+                                </option>
+                            {% endfor %}
+                        </select>
 
-                <div class="form-field">
-                    <label for="invoice-rut">
-                        RUT proveedor <span>*</span>
-                    </label>
-
-                    <input
-                        id="invoice-rut"
-                        name="rut_proveedor"
-                        type="text"
-                        placeholder="76.123.456-7"
-                        required
-                    >
+                        <button
+                            type="button"
+                            class="button button--secondary"
+                            data-open-providers-modal
+                        >
+                            + Nuevo
+                        </button>
+                    </div>
                 </div>
 
 
@@ -466,6 +503,21 @@ Facturas | Mabri POS
                         id="invoice-number"
                         name="numero_factura"
                         type="text"
+                        required
+                    >
+                </div>
+
+
+                <div class="form-field">
+                    <label for="invoice-rut-empresa">
+                        RUT de tu empresa <span>*</span>
+                    </label>
+
+                    <input
+                        id="invoice-rut-empresa"
+                        name="rut_empresa"
+                        type="text"
+                        placeholder="76.123.456-7"
                         required
                     >
                 </div>
@@ -499,147 +551,67 @@ Facturas | Mabri POS
 
 
                 <div class="form-field">
-                    <label for="invoice-net">
-                        Monto neto <span>*</span>
-                    </label>
-
-                    <div class="money-input">
-                        <span>$</span>
-
-                        <input
-                            id="invoice-net"
-                            name="monto_neto"
-                            type="number"
-                            min="0"
-                            step="1"
-                            required
-                        >
-                    </div>
-                </div>
-
-
-                <div class="form-field">
                     <label for="invoice-tax-rate">
-                        IVA
-                    </label>
-
-                    <select
-                        id="invoice-tax-rate"
-                        name="tasa_iva"
-                    >
-                        <option value="19" selected>
-                            IVA 19%
-                        </option>
-
-                        <option value="0">
-                            Exento
-                        </option>
-                    </select>
-                </div>
-
-
-                <div class="form-field">
-                    <label for="invoice-tax">
-                        Monto IVA
-                    </label>
-
-                    <div class="money-input">
-                        <span>$</span>
-
-                        <input
-                            id="invoice-tax"
-                            name="iva"
-                            type="number"
-                            min="0"
-                            step="1"
-                            readonly
-                        >
-                    </div>
-                </div>
-
-
-                <div class="form-field">
-                    <label for="invoice-total">
-                        Monto total
-                    </label>
-
-                    <div class="money-input">
-                        <span>$</span>
-
-                        <input
-                            id="invoice-total"
-                            name="monto_total"
-                            type="number"
-                            min="0"
-                            step="1"
-                            readonly
-                        >
-                    </div>
-                </div>
-
-
-                <div class="form-field">
-                    <label for="invoice-status">
-                        Estado inicial
-                    </label>
-
-                    <select
-                        id="invoice-status"
-                        name="estado"
-                    >
-                        <option value="pendiente">
-                            Pendiente
-                        </option>
-
-                        <option value="pagada">
-                            Pagada
-                        </option>
-                    </select>
-                </div>
-
-
-                <div class="form-field form-field--wide">
-
-                    <label for="invoice-file">
-                        Archivo PDF
-                    </label>
-
-                    <label
-                        class="file-upload"
-                        for="invoice-file"
-                    >
-                        <strong>
-                            Seleccionar factura
-                        </strong>
-
-                        <span id="invoice-file-name">
-                            Ningún archivo seleccionado
-                        </span>
+                        Tasa de IVA (%)
                     </label>
 
                     <input
-                        id="invoice-file"
-                        name="archivo"
-                        type="file"
-                        accept="application/pdf"
-                        hidden
+                        id="invoice-tax-rate"
+                        name="porcentaje_iva"
+                        type="number"
+                        step="0.1"
+                        value="19"
+                    >
+                </div>
+
+            </div>
+
+
+            <!-- =============================================
+                 LÍNEAS DE PRODUCTO (lotes FIFO)
+            ============================================== -->
+
+            <div class="invoice-lines">
+
+                <div class="invoice-lines__header">
+                    <h3>Productos que trae esta factura</h3>
+                    <p>Busca un producto del catálogo, indica cuántas unidades trae y a qué costo.</p>
+                </div>
+
+                <div class="invoice-lines__picker">
+
+                    <input
+                        type="search"
+                        id="line-product-search"
+                        placeholder="Buscar producto por nombre o código de barras"
+                        autocomplete="off"
                     >
 
+                    <div id="line-product-results" class="invoice-lines__results" hidden></div>
+
                 </div>
 
+                <div class="invoice-lines__table-wrapper">
+                    <table class="invoice-lines__table">
+                        <thead>
+                            <tr>
+                                <th>Producto</th>
+                                <th>Cantidad</th>
+                                <th>Costo unitario</th>
+                                <th>Subtotal</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="invoice-lines-body">
+                        </tbody>
+                    </table>
 
-                <div class="form-field form-field--wide">
-                    <label for="invoice-notes">
-                        Observaciones
-                    </label>
-
-                    <textarea
-                        id="invoice-notes"
-                        name="observaciones"
-                        rows="3"
-                        placeholder="Detalle opcional de la compra"
-                    ></textarea>
+                    <p id="invoice-lines-empty" class="invoice-lines__empty">
+                        Todavía no agregas ningún producto.
+                    </p>
                 </div>
+
+                <input type="hidden" id="lineas_json" name="lineas_json" value="[]">
 
             </div>
 
@@ -677,6 +649,7 @@ Facturas | Mabri POS
                 <button
                     type="submit"
                     class="button button--primary"
+                    id="invoice-submit-button"
                 >
                     Guardar factura
                 </button>
@@ -752,6 +725,22 @@ Facturas | Mabri POS
 
             </div>
 
+            <div class="invoice-detail-lines">
+                <h3>Líneas (lotes FIFO)</h3>
+                <table class="invoice-lines__table">
+                    <thead>
+                        <tr>
+                            <th>Producto</th>
+                            <th>Cantidad</th>
+                            <th>Costo</th>
+                            <th>Subtotal</th>
+                            <th>Saldo disponible</th>
+                        </tr>
+                    </thead>
+                    <tbody id="detail-lines-body"></tbody>
+                </table>
+            </div>
+
 
             <div class="invoice-modal__footer">
                 <button
@@ -767,7 +756,112 @@ Facturas | Mabri POS
 
     </dialog>
 
+
+    <!-- =====================================================
+         MODAL PROVEEDORES
+    ====================================================== -->
+
+    <dialog
+        class="invoice-modal invoice-modal--medium"
+        id="providers-modal"
+    >
+
+        <div class="invoice-modal__dialog">
+
+            <div class="invoice-modal__header">
+                <div>
+                    <span class="modal-eyebrow">Catálogo</span>
+                    <h2>Proveedores</h2>
+                    <p>Los proveedores registrados aquí quedan disponibles al crear una factura.</p>
+                </div>
+
+                <button
+                    type="button"
+                    class="modal-close"
+                    data-close-providers-modal
+                >
+                    ×
+                </button>
+            </div>
+
+            <div class="providers-modal__body">
+
+                <form method="post" action="/proveedores/crear" class="providers-form">
+
+                    <div class="form-field">
+                        <label for="provider-name">Nombre <span>*</span></label>
+                        <input id="provider-name" name="nombre" type="text" required>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="provider-rut">RUT <span>*</span></label>
+                        <input id="provider-rut" name="rut" type="text" placeholder="76.123.456-7" required>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="provider-phone">Teléfono</label>
+                        <input id="provider-phone" name="telefono" type="text">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="provider-email">Correo</label>
+                        <input id="provider-email" name="email" type="email">
+                    </div>
+
+                    <div class="form-field form-field--wide">
+                        <label for="provider-address">Dirección</label>
+                        <input id="provider-address" name="direccion" type="text">
+                    </div>
+
+                    <div class="form-field form-field--wide">
+                        <button type="submit" class="button button--primary">
+                            + Agregar proveedor
+                        </button>
+                    </div>
+
+                </form>
+
+                <table class="invoice-lines__table">
+                    <thead>
+                        <tr>
+                            <th>Nombre</th>
+                            <th>RUT</th>
+                            <th>Contacto</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for proveedor in proveedores_lista %}
+                            <tr>
+                                <td>{{ proveedor.nombre }}</td>
+                                <td>{{ proveedor.rut }}</td>
+                                <td>{{ proveedor.telefono or proveedor.email or "—" }}</td>
+                                <td>
+                                    <form method="post" action="/proveedores/{{ proveedor.id }}/eliminar">
+                                        <button type="submit" class="table-action table-action--danger">
+                                            Desactivar
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% else %}
+                            <tr><td colspan="4">Aún no registras proveedores.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+
+            </div>
+
+        </div>
+
+    </dialog>
+
 </section>
+
+<script
+    id="productos-catalogo-data"
+    type="application/json"
+>{{ productos_json | safe }}</script>
 
 {% endblock %}
 
