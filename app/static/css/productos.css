@@ -594,7 +594,7 @@
 }
 
 .product-modal::backdrop {
-    background: rgb(var(--tinta) / 0.58);
+    background: rgb(var(--tinta) / 0.45);
     backdrop-filter: blur(3px);
 }
 

@@ -162,7 +162,7 @@
 ========================================================= */
 
 .modal::backdrop {
-    background: rgb(var(--tinta) / 0.58);
+    background: rgb(var(--tinta) / 0.45);
 }
 
 .modal[open] {
@@ -384,4 +384,14 @@
 
 .sale-customer {
     margin: 16px 20px;
+}
+
+/* sin float, el navegador monta el título sobre el borde del grupo */
+.payment-methods legend {
+    float: left;
+    width: 100%;
+}
+
+.payment-methods legend + * {
+    clear: both;
 }

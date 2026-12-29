@@ -502,7 +502,7 @@
     padding-right: 4px;
 }
 
-.product-card {
+.caja-product-card {
     min-width: 0;
     background: var(--superficie-suave);
     border: 1px solid var(--borde);
@@ -512,7 +512,7 @@
         box-shadow 150ms ease;
 }
 
-.product-card:hover {
+.caja-product-card:hover {
     border-color: var(--principal-borde);
     box-shadow: 0 5px 14px rgb(var(--tinta) / 0.06);
 }
@@ -529,7 +529,7 @@
     font-size: 0.72rem;
 }
 
-.product-card h4 {
+.caja-product-card h4 {
     min-height: 44px;
     margin: 0;
     font-size: 0.95rem;
@@ -947,7 +947,7 @@
 .modal__backdrop {
     position: absolute;
     inset: 0;
-    background: rgb(var(--tinta) / 0.58);
+    background: rgb(var(--tinta) / 0.45);
 }
 
 .modal__dialog {

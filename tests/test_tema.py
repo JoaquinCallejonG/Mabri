@@ -1,5 +1,6 @@
 """V-01 y V-02: los colores viven solo en tema.css y se leen bien."""
 
+import colorsys
 import re
 from pathlib import Path
 
@@ -21,9 +22,23 @@ def test_ninguna_pantalla_escribe_colores_a_mano(hoja):
     assert usadas - propias - VARIABLES.keys() == set()
 
 
+def canales_de(nombre):
+    valor = VARIABLES[nombre]
+    while valor.startswith("var("):
+        valor = VARIABLES[valor[6:-1]]
+    return [int(valor[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+
+
+def test_no_quedan_verdes():
+    """Joaquín lo pidió: la paleta es de azules y amarillos."""
+    for nombre, valor in VARIABLES.items():
+        if re.fullmatch(r"#[0-9a-f]{6}", valor):
+            tono, _, saturacion = colorsys.rgb_to_hls(*canales_de(nombre))
+            assert saturacion < 0.1 or not 70 < tono * 360 < 180, nombre
+
+
 def luminosidad(nombre):
-    color = VARIABLES[nombre].lstrip("#")
-    canales = [int(color[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    canales = canales_de(nombre)
     r, g, b = (c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in canales)
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
@@ -35,12 +50,12 @@ def luminosidad(nombre):
         ("texto-secundario", "fondo superficie superficie-suave principal-tenue"),
         ("texto-tenue", "fondo superficie superficie-suave"),
         ("principal", "superficie principal-suave principal-tenue"),
-        ("sobre-oscuro", "principal principal-oscuro error error-oscuro"),
+        ("sobre-oscuro", "azul-500 principal principal-oscuro error error-oscuro"),
         ("sobre-accion", "accion accion-fuerte"),
         ("error", "superficie error-suave"),
         ("error-oscuro", "error-suave"),
         ("alerta", "superficie alerta-suave"),
-        ("exito", "superficie exito-suave"),
+        ("exito", "superficie exito-suave principal-tenue"),
     ],
 )
 def test_los_textos_se_leen(texto, fondos):
