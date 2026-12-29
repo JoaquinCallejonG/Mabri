@@ -72,10 +72,8 @@ class VentaDetalle(Base):
     """
     Línea de una venta. `precio_unitario` queda congelado al momento
     de la venta (no se recalcula si el producto cambia de precio
-    después). No incluye `costo_unitario` porque la tabla real
-    `venta_detalles` todavía no tiene esa columna — sigue como
-    decisión pendiente (no fue parte de los 5 puntos confirmados),
-    ver sección 5.2 de la revisión original.
+    después). `costo_total` también: es lo que costó la mercadería de
+    esta línea según los lotes de los que salió (ver VentaConsumo).
     """
 
     __tablename__ = "venta_detalles"
@@ -93,8 +91,33 @@ class VentaDetalle(Base):
     precio_unitario: Mapped[int] = mapped_column(Integer, nullable=False)
     subtotal: Mapped[int] = mapped_column(Integer, nullable=False)
 
+    # Vacío en las ventas anteriores a este dato: no se inventa.
+    costo_total: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
     def __repr__(self) -> str:
         return (
             f"VentaDetalle(venta_id={self.venta_id!r}, "
             f"producto_id={self.producto_id!r}, cantidad={self.cantidad!r})"
         )
+
+
+class VentaConsumo(Base):
+    """
+    De qué lote salió cada parte de una línea de venta, y a qué costo.
+    Permite devolver la mercadería al mismo lote si la venta se anula.
+    """
+
+    __tablename__ = "venta_consumos"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    venta_detalle_id: Mapped[int] = mapped_column(
+        ForeignKey("venta_detalles.id"), nullable=False, index=True
+    )
+    # Vacío si el stock no venía de una factura.
+    factura_detalle_id: Mapped[int | None] = mapped_column(
+        ForeignKey("factura_detalles.id"), nullable=True, index=True
+    )
+
+    cantidad: Mapped[int] = mapped_column(Integer, nullable=False)
+    costo_unitario: Mapped[int] = mapped_column(Integer, nullable=False)

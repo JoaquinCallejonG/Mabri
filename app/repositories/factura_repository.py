@@ -32,8 +32,15 @@ class FacturaRepository:
         return list(db.scalars(sentencia).all())
 
     @staticmethod
-    def obtener_por_id(db: Session, factura_id: int) -> FacturaCompra | None:
-        return db.get(FacturaCompra, factura_id)
+    def obtener_por_id(
+        db: Session, factura_id: int, bloquear: bool = False
+    ) -> FacturaCompra | None:
+        return db.get(
+            FacturaCompra,
+            factura_id,
+            with_for_update=bloquear or None,
+            populate_existing=bloquear,
+        )
 
     @staticmethod
     def buscar_vigente(
@@ -106,9 +113,7 @@ class FacturaRepository:
 
     # ------------------------------------------------------------------
     # Lado FIFO: consulta de lotes disponibles para un producto.
-    # No se usa todavía en esta entrega (Facturas solo genera lotes,
-    # no los consume), pero queda lista para cuando Ventas u otro
-    # módulo implemente el costeo de salidas.
+    # Los consume LoteService, que es quien decide el costo de cada venta.
     # ------------------------------------------------------------------
 
     @staticmethod
@@ -118,6 +123,7 @@ class FacturaRepository:
         nuevo (orden FIFO real: por fecha de emisión de la factura, y
         como desempate el id del detalle).
         """
+        db.flush()
         sentencia = (
             select(FacturaDetalle)
             .join(FacturaCompra, FacturaDetalle.factura_id == FacturaCompra.id)
@@ -127,6 +133,7 @@ class FacturaRepository:
                 FacturaCompra.estado != "anulada",
             )
             .order_by(FacturaCompra.fecha_emision.asc(), FacturaDetalle.id.asc())
+            .execution_options(populate_existing=True)
         )
         return list(db.scalars(sentencia).all())
 

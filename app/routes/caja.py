@@ -1,11 +1,12 @@
 import json
 import logging
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Form, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.core.dependencies import DatabaseSession, UsuarioActual
-from app.services.caja_service import CajaService
+from app.services.caja_service import CATEGORIAS, MAX_MONTO, CajaService, pesos
 from app.services.producto_service import ProductoService
 from app.services.venta_service import VentaService
 from app.templates_config import templates
@@ -14,6 +15,23 @@ from app.templates_config import templates
 router = APIRouter(prefix="/caja", tags=["Caja"])
 
 logger = logging.getLogger(__name__)
+
+# Mayor número que cabe en la columna `numero_boleta`.
+MAX_BOLETA = 2_147_483_647
+
+
+def _volver(**aviso: str) -> RedirectResponse:
+    """Vuelve a Caja con un aviso. urlencode cuida los signos como # & y +."""
+    return RedirectResponse(
+        url=f"/caja?{urlencode(aviso)}",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+def _rechazar(db, accion: str, error: ValueError) -> RedirectResponse:
+    db.rollback()
+    logger.warning("No se pudo %s: %s", accion, error)
+    return _volver(error=str(error))
 
 
 def _construir_producto_dict(producto) -> dict:
@@ -31,6 +49,7 @@ def ver_caja(
     request: Request,
     db: DatabaseSession,
     usuario_actual: UsuarioActual,
+    boleta: str | None = None,
 ):
     sesion = CajaService.obtener_sesion_abierta(db)
 
@@ -39,9 +58,22 @@ def ver_caja(
 
     caja = None
     resumen_turno: dict = {}
+    ventas_turno: list[dict] = []
+    movimientos: list[dict] = []
+    venta_buscada = None
+    error = request.query_params.get("error")
 
     if sesion is not None:
         resumen_turno = CajaService.obtener_resumen_turno(db, sesion)
+        ventas_turno = VentaService.listar_turno(db, sesion.id)
+        movimientos = CajaService.listar_movimientos(db, sesion)
+
+        if boleta:
+            numero = boleta.strip()
+            if numero.isascii() and numero.isdigit() and int(numero) <= MAX_BOLETA:
+                venta_buscada = VentaService.buscar_boleta(db, int(numero))
+            if venta_buscada is None:
+                error = f"No existe la boleta N° {numero}."
 
         caja = {
             "id": sesion.id,
@@ -64,16 +96,15 @@ def ver_caja(
             "usuario": {"nombre": usuario_actual.nombre},
             "caja": caja,
             "resumen_turno": resumen_turno,
+            "ventas_turno": ventas_turno,
+            "venta_buscada": venta_buscada,
+            "boleta": boleta or "",
+            "movimientos": movimientos,
+            "categorias": CATEGORIAS,
+            "max_monto": MAX_MONTO,
             "productos": productos,
-            "productos_venta": [],
-            "metodos_pago": [
-                "efectivo",
-                "debito",
-                "credito",
-                "transferencia",
-            ],
             "mensaje": request.query_params.get("mensaje"),
-            "error": request.query_params.get("error"),
+            "error": error,
         },
     )
 
@@ -93,17 +124,9 @@ def abrir_caja(
             usuario_id=usuario_actual.id,
         )
     except ValueError as error:
-        logger.warning("No se pudo abrir la caja: %s", error)
+        return _rechazar(db, "abrir la caja", error)
 
-        return RedirectResponse(
-            url=f"/caja?error={error}",
-            status_code=status.HTTP_303_SEE_OTHER,
-        )
-
-    return RedirectResponse(
-        url="/caja?mensaje=Caja abierta correctamente.",
-        status_code=status.HTTP_303_SEE_OTHER,
-    )
+    return _volver(mensaje="Caja abierta correctamente.")
 
 
 @router.post("/ventas")
@@ -118,10 +141,7 @@ def registrar_venta(
     try:
         items = json.loads(productos_json)
     except (TypeError, ValueError):
-        return RedirectResponse(
-            url="/caja?error=El carrito llegó con un formato inválido.",
-            status_code=status.HTTP_303_SEE_OTHER,
-        )
+        return _volver(error="El carrito llegó con un formato inválido.")
 
     try:
         venta = VentaService.crear_venta(
@@ -133,21 +153,13 @@ def registrar_venta(
             monto_recibido=monto_recibido,
         )
     except ValueError as error:
-        db.rollback()
-        logger.warning("No se pudo registrar la venta: %s", error)
+        return _rechazar(db, "registrar la venta", error)
 
-        return RedirectResponse(
-            url=f"/caja?error={error}",
-            status_code=status.HTTP_303_SEE_OTHER,
-        )
+    mensaje = f"Venta registrada. Boleta N° {venta.numero_boleta}."
+    if venta.monto_recibido is not None:
+        mensaje += f" Vuelto: {pesos(venta.monto_recibido - venta.total)}."
 
-    return RedirectResponse(
-        url=(
-            "/caja?mensaje=Venta registrada correctamente. "
-            f"Boleta N° {venta.numero_boleta}."
-        ),
-        status_code=status.HTTP_303_SEE_OTHER,
-    )
+    return _volver(mensaje=mensaje)
 
 
 @router.post("/ventas/{venta_id}/anular")
@@ -165,20 +177,40 @@ def anular_venta(
             motivo=motivo or None,
         )
     except ValueError as error:
-        db.rollback()
-        logger.warning("No se pudo anular la venta #%s: %s", venta_id, error)
+        return _rechazar(db, f"anular la venta #{venta_id}", error)
 
-        return RedirectResponse(
-            url=f"/caja?error={error}",
-            status_code=status.HTTP_303_SEE_OTHER,
+    mensaje = f"Boleta N° {venta.numero_boleta} anulada. El stock volvió al inventario."
+    if venta.metodo_pago == "efectivo":
+        mensaje += f" Devuelve {pesos(venta.total)} en efectivo."
+
+    return _volver(mensaje=mensaje)
+
+
+@router.post("/movimientos")
+def registrar_movimiento(
+    db: DatabaseSession,
+    usuario_actual: UsuarioActual,
+    tipo: str = Form(...),
+    monto: int = Form(...),
+    categoria: str = Form(""),
+    descripcion: str = Form(""),
+):
+    try:
+        movimiento = CajaService.registrar_movimiento(
+            db,
+            tipo=tipo,
+            monto=monto,
+            categoria=categoria,
+            descripcion=descripcion,
+            usuario_id=usuario_actual.id,
         )
+    except ValueError as error:
+        return _rechazar(db, "registrar el movimiento", error)
 
-    return RedirectResponse(
-        url=(
-            f"/caja?mensaje=Venta (boleta N° {venta.numero_boleta}) "
-            "anulada correctamente."
-        ),
-        status_code=status.HTTP_303_SEE_OTHER,
+    nombre = "Retiro" if tipo == "RETIRO" else "Ingreso"
+    return _volver(
+        mensaje=f"{nombre} de {pesos(abs(movimiento.monto))} registrado: "
+        f"{movimiento.descripcion}."
     )
 
 
@@ -189,34 +221,22 @@ def cerrar_caja(
     monto_cierre: int = Form(...),
     observacion: str | None = Form(None),
 ):
-    """
-    Nota: el input del modal en la plantilla actual se llama
-    `monto_cierre` (no `efectivo_contado`, como tenía la ruta
-    original). Alineo el nombre del parámetro con lo que la vista ya
-    envía, en vez de tocar el HTML.
-    """
-
     try:
         _, diferencia = CajaService.cerrar_caja(
             db,
             efectivo_contado=monto_cierre,
             usuario_id=usuario_actual.id,
-            observacion=observacion or None,
+            observacion=observacion,
         )
     except ValueError as error:
-        logger.warning("No se pudo cerrar la caja: %s", error)
+        return _rechazar(db, "cerrar la caja", error)
 
-        return RedirectResponse(
-            url=f"/caja?error={error}",
-            status_code=status.HTTP_303_SEE_OTHER,
+    if diferencia == 0:
+        cuadre = "La caja cuadró."
+    else:
+        cuadre = (
+            f"Diferencia: {'faltan' if diferencia < 0 else 'sobran'} "
+            f"{pesos(abs(diferencia))}."
         )
 
-    signo = "+" if diferencia >= 0 else ""
-
-    return RedirectResponse(
-        url=(
-            "/caja?mensaje=Caja cerrada correctamente. "
-            f"Diferencia: {signo}${diferencia}."
-        ),
-        status_code=status.HTTP_303_SEE_OTHER,
-    )
+    return _volver(mensaje=f"Caja cerrada. {cuadre}")

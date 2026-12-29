@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import ForeignKey, Integer, String, Text, func
+from sqlalchemy import ForeignKey, Index, Integer, String, Text, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -18,6 +18,16 @@ class CajaSesion(Base):
     """
 
     __tablename__ = "caja_sesiones"
+
+    # Una sola caja abierta a la vez, aunque dos personas abran juntas.
+    __table_args__ = (
+        Index(
+            "uq_caja_sesiones_una_abierta",
+            "estado",
+            unique=True,
+            postgresql_where=text("estado = 'abierta'"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
 
@@ -74,13 +84,19 @@ class CajaMovimiento(Base):
     # VENTA | ANULACION_VENTA | INGRESO | RETIRO
 
     origen: Mapped[str | None] = mapped_column(String(50), nullable=True)
-    # ej: "venta" — para saber qué generó el movimiento
+    # "venta", o la categoría del ingreso/retiro (ver CATEGORIAS en
+    # caja_service.py): para saber qué generó el movimiento
 
     referencia_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # id de la venta cuando origen == "venta" (sin FK dura: origen puede variar)
 
     monto: Mapped[int] = mapped_column(Integer, nullable=False)
-    # Puede ser negativo (ej: ANULACION_VENTA revierte el ingreso de la venta).
+    # Lo que sale de la caja es negativo: RETIRO y ANULACION_VENTA.
+
+    # Quién lo registró. Vacío en los movimientos anteriores a este dato.
+    usuario_id: Mapped[int | None] = mapped_column(
+        ForeignKey("usuarios.id"), nullable=True
+    )
 
     fecha: Mapped[date] = mapped_column(nullable=False)
     descripcion: Mapped[str | None] = mapped_column(Text, nullable=True)

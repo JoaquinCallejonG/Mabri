@@ -954,3 +954,146 @@ a {
     border-color: #fcd34d;
     background: #fffbeb;
 }
+
+
+/* =========================================================
+   AVISOS Y CONFIRMACIONES (js/avisos.js)
+========================================================= */
+
+.notificaciones {
+    position: fixed;
+    top: 18px;
+    right: 18px;
+    z-index: 2000;
+    display: grid;
+    gap: 10px;
+    width: min(380px, calc(100vw - 36px));
+    pointer-events: none;
+}
+
+.notificacion {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 12px;
+    align-items: start;
+    padding: 14px;
+    color: var(--text-main);
+    text-align: left;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 5px solid var(--notificacion-color);
+    border-radius: var(--radius-small);
+    box-shadow: 0 14px 36px rgba(17, 27, 22, 0.2);
+    pointer-events: auto;
+    animation: notificacion-entra 180ms ease-out;
+}
+
+.notificacion--advertencia { --notificacion-color: #b8731a; }
+.notificacion--exito { --notificacion-color: var(--primary); }
+.notificacion--error { --notificacion-color: var(--danger); }
+
+.notificacion__icono {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    color: #ffffff;
+    font-weight: 900;
+    background: var(--notificacion-color);
+    border-radius: 50%;
+}
+
+.notificacion__texto p {
+    margin: 2px 0 0;
+    font-size: 0.92rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.notificacion__cerrar {
+    padding: 0 6px;
+    color: var(--text-secondary);
+    font-size: 1.3rem;
+    line-height: 1;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+}
+
+@keyframes notificacion-entra {
+    from { opacity: 0; transform: translateY(-8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .notificacion { animation: none; }
+}
+
+.confirmacion {
+    width: min(440px, calc(100vw - 32px));
+    margin: auto;
+    padding: 24px;
+    color: var(--text-main);
+    background: var(--surface);
+    border: 0;
+    border-radius: var(--radius-medium);
+    box-shadow: 0 24px 80px rgba(17, 27, 22, 0.3);
+}
+
+.confirmacion::backdrop {
+    background: rgba(21, 31, 26, 0.58);
+}
+
+.confirmacion h2 {
+    margin: 0 0 8px;
+    font-size: 1.2rem;
+}
+
+.confirmacion p {
+    margin: 0;
+    color: var(--text-secondary);
+    line-height: 1.5;
+}
+
+.confirmacion label {
+    display: grid;
+    gap: 6px;
+    margin-top: 16px;
+    font-size: 0.88rem;
+    font-weight: 700;
+}
+
+.confirmacion input {
+    min-height: 44px;
+    padding: 8px 12px;
+    font: inherit;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-small);
+}
+
+.confirmacion__acciones {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 22px;
+}
+
+.confirmacion__acciones button {
+    min-height: 44px;
+    padding: 0 18px;
+    font: inherit;
+    font-weight: 700;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-small);
+    cursor: pointer;
+}
+
+.confirmacion__cancelar {
+    color: var(--text-main);
+    background: var(--surface);
+}
+
+.confirmacion .confirmacion__aceptar {
+    color: #ffffff;
+    background: var(--danger);
+    border-color: var(--danger);
+}

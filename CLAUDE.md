@@ -30,6 +30,7 @@ Usa Caja/Ventas (`app/services/venta_service.py`) como ejemplo a imitar.
 8. Toda tabla o columna nueva va con su migración de Alembic. Revisa a mano lo
    que genera `--autogenerate`. No edites una migración ya aplicada.
 9. No agregues microservicios, React, colas ni Redis.
+10. Nunca `alert`, `confirm` ni `prompt`: usa `Avisos` (`static/js/avisos.js`).
 
 ## Comandos
 

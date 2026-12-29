@@ -22,6 +22,56 @@ Caja | Mabri POS
 {% set productos_lista = productos | default([]) %}
 {% set resumen = resumen_turno | default({}) %}
 
+{% macro pesos(monto) -%}
+{{ "-" if monto < 0 }}${{ "{:,.0f}".format(monto | abs).replace(",", ".") }}
+{%- endmacro %}
+
+{% set nombres_pago = {
+    "efectivo": "Efectivo",
+    "debito": "Débito",
+    "credito": "Crédito",
+    "transferencia": "Transferencia",
+} %}
+
+{% macro fila_venta(venta, con_fecha=False) %}
+    <tr class="{% if venta.estado == 'anulada' %}is-void{% endif %}">
+        <td>{% if con_fecha %}{{ venta.fecha }} {% endif %}{{ venta.hora }}</td>
+        <td><strong>N° {{ venta.numero_boleta }}</strong></td>
+        <td>
+            <details>
+                <summary>{{ venta.lineas | sum(attribute="cantidad") }} unidades</summary>
+                <ul>
+                    {% for linea in venta.lineas %}
+                        <li>
+                            {{ linea.cantidad }} × {{ linea.nombre }}
+                            a {{ pesos(linea.precio_unitario) }}
+                        </li>
+                    {% endfor %}
+                </ul>
+            </details>
+        </td>
+        <td>{{ nombres_pago.get(venta.metodo_pago, venta.metodo_pago) }}</td>
+        <td class="is-money">{% if venta.costo is none %}Sin dato{% else %}{{ pesos(venta.costo) }}{% endif %}</td>
+        <td class="is-money"><strong>{{ pesos(venta.total) }}</strong></td>
+        <td>
+            {% if venta.estado == "anulada" %}
+                <span class="status-badge status-badge--closed">Anulada</span>
+            {% else %}
+                <button
+                    type="button"
+                    class="text-button text-button--danger"
+                    data-anular-venta="{{ venta.id }}"
+                    data-boleta="{{ venta.numero_boleta }}"
+                    data-total="{{ pesos(venta.total) }}"
+                    data-metodo="{{ venta.metodo_pago }}"
+                >
+                    Anular
+                </button>
+            {% endif %}
+        </td>
+    </tr>
+{% endmacro %}
+
 <section class="pos-page">
 
 
@@ -89,6 +139,7 @@ Caja | Mabri POS
             method="post"
             action="/caja/abrir"
             class="opening-form"
+            data-validar
         >
 
             <div class="form-field">
@@ -133,6 +184,7 @@ Caja | Mabri POS
                         name="monto_inicial"
                         type="number"
                         min="0"
+                        max="{{ max_monto }}"
                         step="1"
                         placeholder="Ejemplo: 50000"
                         data-calc-target
@@ -239,6 +291,28 @@ Caja | Mabri POS
                 </strong>
 
             </div>
+
+
+            <div class="shift-metric shift-metric--money">
+
+                <span>
+                    Efectivo en caja
+                </span>
+
+                <strong>
+                    {{ pesos(resumen.efectivo_esperado) }}
+                </strong>
+
+            </div>
+
+
+            <button
+                type="button"
+                class="button button--secondary"
+                data-abrir-movimiento
+            >
+                Retiro o ingreso
+            </button>
 
 
             <div class="close-shift-wrap">
@@ -624,6 +698,8 @@ Caja | Mabri POS
                 method="post"
                 action="/caja/ventas"
                 id="formulario-venta"
+                data-max-monto="{{ max_monto }}"
+                novalidate
             >
 
                 <input type="hidden" id="productos_json" name="productos_json">
@@ -789,6 +865,237 @@ Caja | Mabri POS
 
 
     <!-- =================================================
+         HISTORIAL DEL TURNO
+    ================================================== -->
+
+    <section class="shift-history">
+
+        <article class="pos-panel shift-history__panel">
+
+            <div class="panel-heading">
+                <div>
+                    <div>
+                        <h2>Ventas del turno</h2>
+                        <p>Las anuladas se muestran, pero no suman.</p>
+                    </div>
+                </div>
+
+                <form method="get" action="/caja" class="ticket-search">
+                    <label for="buscar-boleta">Boleta de otro turno</label>
+                    <div>
+                        <input
+                            id="buscar-boleta"
+                            name="boleta"
+                            type="text"
+                            inputmode="numeric"
+                            placeholder="N°"
+                            value="{{ boleta }}"
+                            autocomplete="off"
+                        >
+                        <button type="submit" class="button button--secondary">Buscar</button>
+                    </div>
+                </form>
+            </div>
+
+            {% macro tabla_ventas(ventas, con_fecha=False) %}
+                <div class="table-scroll">
+                    <table class="shift-table">
+                        <thead>
+                            <tr>
+                                <th>Hora</th>
+                                <th>Boleta</th>
+                                <th>Productos</th>
+                                <th>Pago</th>
+                                <th class="is-money">Costo</th>
+                                <th class="is-money">Total</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for venta in ventas %}
+                                {{ fila_venta(venta, con_fecha) }}
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% endmacro %}
+
+            {% if venta_buscada %}
+                <div class="ticket-result" id="boleta-encontrada">
+                    <h3>Boleta N° {{ venta_buscada.numero_boleta }}</h3>
+                    {{ tabla_ventas([venta_buscada], True) }}
+                </div>
+            {% endif %}
+
+            {% if ventas_turno %}
+                {{ tabla_ventas(ventas_turno) }}
+            {% else %}
+                <p class="shift-empty">Aún no hay ventas en este turno.</p>
+            {% endif %}
+
+        </article>
+
+
+        <article class="pos-panel shift-history__panel">
+
+            <div class="panel-heading">
+                <div>
+                    <div>
+                        <h2>Retiros e ingresos</h2>
+                        <p>Efectivo que se movió sin ser venta.</p>
+                    </div>
+                </div>
+            </div>
+
+            {% if movimientos %}
+                <ul class="cash-movements">
+                    {% for movimiento in movimientos %}
+                        <li>
+                            <div>
+                                <strong>{{ movimiento.descripcion }}</strong>
+                                <span>{{ movimiento.hora }} · {{ movimiento.categoria }}</span>
+                            </div>
+                            <strong class="{{ 'is-out' if movimiento.monto < 0 else 'is-in' }}">
+                                {{ "+" if movimiento.monto > 0 }}{{ pesos(movimiento.monto) }}
+                            </strong>
+                        </li>
+                    {% endfor %}
+                </ul>
+                <div class="cash-movements__total">
+                    <span>Retirado: <strong>{{ pesos(resumen.retiros) }}</strong></span>
+                    <span>Ingresado: <strong>{{ pesos(resumen.ingresos) }}</strong></span>
+                </div>
+            {% else %}
+                <p class="shift-empty">
+                    Aquí quedan pagos como el del panadero y otros gastos del turno.
+                </p>
+            {% endif %}
+
+        </article>
+
+    </section>
+
+
+    <!-- =================================================
+         MODAL DE RETIRO O INGRESO
+    ================================================== -->
+
+    <dialog class="modal" id="modal-movimiento">
+
+        <form
+            method="post"
+            action="/caja/movimientos"
+            class="modal__dialog"
+            data-validar
+        >
+
+            <div class="modal__header">
+                <div>
+                    <h2>Retiro o ingreso de efectivo</h2>
+                    <p>
+                        Hay {{ pesos(resumen.efectivo_esperado) }} en efectivo en la caja.
+                    </p>
+                </div>
+
+                <button
+                    type="button"
+                    class="modal__close"
+                    data-cerrar-movimiento
+                    aria-label="Cerrar ventana"
+                >
+                    ×
+                </button>
+            </div>
+
+            <div class="cash-count">
+
+                <div class="movement-type" role="radiogroup" aria-label="Tipo de movimiento">
+                    <label class="payment-option">
+                        <input type="radio" name="tipo" value="RETIRO" checked>
+                        <span class="payment-option__content">
+                            <strong>Retiro</strong>
+                            <small>Sale dinero de la caja</small>
+                        </span>
+                    </label>
+
+                    <label class="payment-option">
+                        <input type="radio" name="tipo" value="INGRESO">
+                        <span class="payment-option__content">
+                            <strong>Ingreso</strong>
+                            <small>Entra dinero a la caja</small>
+                        </span>
+                    </label>
+                </div>
+
+                <div class="form-field">
+                    <label for="movimiento-monto">Monto <span>*</span></label>
+                    <div class="money-input money-input--large">
+                        <span>$</span>
+                        <input
+                            id="movimiento-monto"
+                            name="monto"
+                            type="number"
+                            min="1"
+                            max="{{ max_monto }}"
+                            step="1"
+                            data-disponible="{{ resumen.efectivo_esperado }}"
+                            data-calc-target
+                            required
+                        >
+                    </div>
+                </div>
+
+                <div class="form-field">
+                    <label for="movimiento-categoria">Motivo <span>*</span></label>
+                    <select id="movimiento-categoria" name="categoria" required>
+                        {% for tipo, opciones in categorias.items() %}
+                            {% for valor, nombre in opciones.items() %}
+                                <option
+                                    value="{{ valor }}"
+                                    data-tipo="{{ tipo }}"
+                                    {% if tipo != "RETIRO" %}hidden disabled{% endif %}
+                                >{{ nombre }}</option>
+                            {% endfor %}
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-field">
+                    <label for="movimiento-descripcion">
+                        ¿A quién o para qué? <span>*</span>
+                    </label>
+                    <input
+                        id="movimiento-descripcion"
+                        name="descripcion"
+                        type="text"
+                        maxlength="255"
+                        placeholder="Ejemplo: Panadero"
+                        autocomplete="off"
+                        required
+                    >
+                </div>
+
+            </div>
+
+            <div class="modal__footer">
+                <button
+                    type="button"
+                    class="button button--secondary"
+                    data-cerrar-movimiento
+                >
+                    Cancelar
+                </button>
+                <button type="submit" class="button button--primary">
+                    Registrar
+                </button>
+            </div>
+
+        </form>
+
+    </dialog>
+
+
+    <!-- =================================================
          MODAL DE CIERRE
     ================================================== -->
 
@@ -801,6 +1108,7 @@ Caja | Mabri POS
             method="post"
             action="/caja/cerrar"
             class="modal__dialog"
+            data-validar
         >
 
             <div class="modal__header">
@@ -834,6 +1142,55 @@ Caja | Mabri POS
             </div>
 
 
+            <div class="close-columns">
+
+                <div class="payment-breakdown">
+                    <h3>Vendido por medio de pago</h3>
+                    {% for clave, nombre in nombres_pago.items() %}
+                        <div>
+                            <span>{{ nombre }}</span>
+                            <strong>{{ pesos(resumen["total_" ~ clave]) }}</strong>
+                        </div>
+                    {% endfor %}
+                    <div class="is-total">
+                        <span>Total vendido</span>
+                        <strong>{{ pesos(resumen.total_ventas) }}</strong>
+                    </div>
+                </div>
+
+                <div class="payment-breakdown">
+                    <h3>Efectivo en el cajón</h3>
+                    <div>
+                        <span>Monto inicial</span>
+                        <strong>{{ pesos(caja_actual.monto_inicial) }}</strong>
+                    </div>
+                    <div>
+                        <span>+ Ventas en efectivo</span>
+                        <strong>{{ pesos(resumen.total_efectivo) }}</strong>
+                    </div>
+                    <div>
+                        <span>+ Ingresos</span>
+                        <strong>{{ pesos(resumen.ingresos) }}</strong>
+                    </div>
+                    <div>
+                        <span>− Retiros</span>
+                        <strong>{{ pesos(resumen.retiros) }}</strong>
+                    </div>
+                    {% if resumen.devoluciones %}
+                        <div>
+                            <span>− Devoluciones de otros turnos</span>
+                            <strong>{{ pesos(resumen.devoluciones) }}</strong>
+                        </div>
+                    {% endif %}
+                    <div class="is-total">
+                        <span>Debería haber</span>
+                        <strong>{{ pesos(resumen.efectivo_esperado) }}</strong>
+                    </div>
+                </div>
+
+            </div>
+
+
             <div class="cash-count">
 
                 <div class="form-field">
@@ -851,14 +1208,33 @@ Caja | Mabri POS
                             name="monto_cierre"
                             type="number"
                             min="0"
+                            max="{{ max_monto }}"
                             step="1"
                             placeholder="Ingresa el efectivo disponible"
+                            data-esperado="{{ resumen.efectivo_esperado }}"
                             data-calc-target
                             required
                         >
 
                     </div>
 
+                </div>
+
+                <div class="cash-difference" data-diferencia hidden>
+                    <span>Diferencia</span>
+                    <strong></strong>
+                </div>
+
+                <div class="form-field">
+                    <label for="observacion">
+                        Motivo de la diferencia <span data-motivo-obligatorio hidden>*</span>
+                    </label>
+                    <textarea
+                        id="observacion"
+                        name="observacion"
+                        maxlength="255"
+                        placeholder="Solo es obligatorio si falta o sobra dinero"
+                    ></textarea>
                 </div>
 
             </div>

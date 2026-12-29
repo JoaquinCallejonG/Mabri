@@ -6,6 +6,7 @@ from app.repositories.movimiento_inventario_repository import (
     MovimientoInventarioRepository,
 )
 from app.repositories.producto_repository import ProductoRepository
+from app.services.lote_service import LoteService
 
 
 TIPOS_MOVIMIENTO_VALIDOS = {"entrada", "salida", "ajuste"}
@@ -45,7 +46,7 @@ class InventarioService:
         if cantidad < 0:
             raise ValueError("La cantidad no puede ser negativa.")
 
-        producto = ProductoRepository.obtener_por_id(db, producto_id)
+        producto = ProductoRepository.bloquear(db, [producto_id]).get(producto_id)
 
         if producto is None:
             raise ValueError("Producto no encontrado.")
@@ -79,6 +80,7 @@ class InventarioService:
         )
 
         MovimientoInventarioRepository.crear(db, movimiento)
+        LoteService.ajustar_al_stock(db, producto_id, stock_nuevo)
 
         return producto, movimiento
 

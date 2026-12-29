@@ -23,6 +23,15 @@ Inventario | Mabri POS
 
 <section class="inventory-page">
 
+    {# avisos.js los muestra como aviso emergente #}
+    {% if mensaje %}
+        <div class="page-alert page-alert--success">{{ mensaje }}</div>
+    {% endif %}
+
+    {% if error %}
+        <div class="page-alert page-alert--error">{{ error }}</div>
+    {% endif %}
+
 
     <header class="inventory-header">
 

@@ -85,3 +85,9 @@ def test_producto_sin_codigo_no_se_informa_como_duplicado(cliente_autenticado):
         "/productos/crear", data={"nombre": "Pan a granel"}
     )
     assert "Ya%20existe" not in respuesta.headers["location"]
+
+
+def test_inventario_muestra_el_resultado(cliente_autenticado):
+    """Antes el movimiento se registraba o fallaba sin decir nada."""
+    pagina = cliente_autenticado.get("/inventario?error=Stock insuficiente").text
+    assert "Stock insuficiente" in pagina

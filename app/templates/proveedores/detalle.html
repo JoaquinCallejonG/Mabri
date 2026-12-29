@@ -272,7 +272,9 @@
             method="post"
             action="/proveedores/{{ proveedor.id }}/eliminar"
             style="margin: 0 24px 24px;"
-            onsubmit="return confirm('¿Desactivar a {{ proveedor.nombre }}? Podrás seguir viendo su historial, pero no aparecerá al registrar nuevas facturas.');"
+            data-confirmar="¿Desactivar a {{ proveedor.nombre }}?"
+            data-confirmar-texto="Podrás seguir viendo su historial, pero no aparecerá al registrar nuevas facturas."
+            data-confirmar-boton="Desactivar"
         >
             <input type="hidden" name="origen" value="/proveedores">
 

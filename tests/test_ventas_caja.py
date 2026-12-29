@@ -124,7 +124,9 @@ def test_cierre_solo_espera_el_efectivo(
     anulada = vender(db, usuario, [(producto, 1)])
     VentaService.anular_venta(db, anulada.id, usuario.id)
 
-    sesion, diferencia = CajaService.cerrar_caja(db, 22500, usuario.id)
+    sesion, diferencia = CajaService.cerrar_caja(
+        db, 22500, usuario.id, observacion="Faltó una moneda de 500"
+    )
 
     assert sesion.monto_esperado == 23000
     assert diferencia == sesion.diferencia == -500

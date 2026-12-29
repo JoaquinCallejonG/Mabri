@@ -232,7 +232,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     movementType === "salida" &&
                     quantity > currentStock
                 ) {
-                    alert(
+                    Avisos.mostrar(
                         "No puedes retirar más unidades que " +
                         "el stock disponible."
                     );
@@ -240,10 +240,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     return;
                 }
 
-                alert(
-                    "El movimiento fue validado correctamente. " +
-                    "El registro real se habilitará al conectar PostgreSQL."
-                );
+                form.submit();
             });
         });
 

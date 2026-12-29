@@ -156,3 +156,228 @@
     align-items: center;
     justify-content: center;
 }
+
+/* =========================================================
+   HISTORIAL, RETIROS Y CIERRE
+========================================================= */
+
+.modal::backdrop {
+    background: rgba(21, 31, 26, 0.58);
+}
+
+.modal[open] {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    background: transparent;
+    border: 0;
+}
+
+.money-input:has(.calc-trigger) {
+    grid-template-columns: auto 1fr auto;
+}
+
+.money-input .calc-trigger {
+    margin: 0 8px;
+}
+
+.change-display .is-short {
+    color: var(--pos-error);
+    font-size: 1rem;
+}
+
+.shift-history {
+    display: grid;
+    grid-template-columns: minmax(0, 1.9fr) minmax(300px, 1fr);
+    gap: 20px;
+    align-items: start;
+    margin-top: 20px;
+}
+
+.shift-history__panel {
+    min-width: 0;
+    padding: 22px;
+}
+
+.ticket-search {
+    display: grid;
+    gap: 5px;
+    font-size: 0.78rem;
+}
+
+.ticket-search label {
+    color: var(--pos-text-secondary);
+}
+
+.ticket-search > div {
+    display: flex;
+    gap: 8px;
+}
+
+.ticket-search input {
+    width: 90px;
+    min-height: 44px;
+    padding: 8px 12px;
+    font: inherit;
+    font-size: 0.95rem;
+    border: 1px solid var(--pos-border);
+    border-radius: var(--pos-radius-sm);
+}
+
+.ticket-result {
+    margin-bottom: 20px;
+    padding: 14px;
+    background: var(--pos-surface-soft);
+    border: 1px solid var(--pos-border);
+    border-radius: var(--pos-radius-sm);
+}
+
+.ticket-result h3 {
+    margin: 0 0 8px;
+    font-size: 0.95rem;
+}
+
+.table-scroll {
+    max-height: 420px;
+    overflow: auto;
+}
+
+.shift-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+}
+
+.shift-table th,
+.shift-table td {
+    padding: 10px 8px;
+    text-align: left;
+    vertical-align: top;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--pos-border);
+}
+
+.shift-table th {
+    color: var(--pos-text-secondary);
+    font-size: 0.76rem;
+}
+
+.shift-table .is-money {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.shift-table summary {
+    cursor: pointer;
+}
+
+.shift-table ul {
+    margin: 6px 0 0;
+    padding-left: 16px;
+    white-space: normal;
+}
+
+.shift-table .is-void td:not(:last-child) {
+    color: var(--pos-text-secondary);
+    text-decoration: line-through;
+}
+
+.shift-table .text-button {
+    padding: 0 6px;
+}
+
+.shift-empty {
+    margin: 0;
+    color: var(--pos-text-secondary);
+    font-size: 0.9rem;
+}
+
+.cash-movements {
+    max-height: 380px;
+    margin: 0;
+    padding: 0;
+    overflow: auto;
+    list-style: none;
+}
+
+.cash-movements li {
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--pos-border);
+}
+
+.cash-movements li div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.cash-movements li span {
+    display: block;
+    color: var(--pos-text-secondary);
+    font-size: 0.78rem;
+}
+
+.cash-movements .is-out { color: var(--pos-error); }
+.cash-movements .is-in { color: var(--pos-success); }
+
+.cash-movements__total {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 12px;
+    font-size: 0.85rem;
+}
+
+.movement-type {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+}
+
+.close-columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    padding: 20px 24px 0;
+}
+
+.close-columns .payment-breakdown {
+    margin: 0;
+}
+
+.payment-breakdown > .is-total {
+    font-weight: 800;
+    font-size: 0.95rem;
+}
+
+@media (max-width: 1100px) {
+    .shift-history {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 650px) {
+    .shift-history__panel {
+        padding: 16px;
+    }
+
+    .shift-history .panel-heading {
+        flex-wrap: wrap;
+    }
+
+    .close-columns {
+        grid-template-columns: 1fr;
+        padding: 18px 18px 0;
+    }
+}
+
+/* El monto recibido solo se pide al pagar en efectivo. */
+.cash-payment[hidden] {
+    display: none;
+}
+
+.empty-sale[hidden] {
+    display: none;
+}

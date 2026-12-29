@@ -9,6 +9,7 @@ from app.repositories.factura_repository import FacturaRepository
 from app.repositories.producto_repository import ProductoRepository
 from app.repositories.proveedor_repository import ProveedorRepository
 from app.services.inventario_service import InventarioService
+from app.services.lote_service import LoteService
 
 # Topes contra errores de tecleo. La pantalla los lee desde aquí.
 MAX_CANTIDAD = 10_000
@@ -39,14 +40,9 @@ class FacturaService:
     Metodología FIFO: cada línea de la factura (FacturaDetalle) es un
     lote independiente, con su propio costo_unitario y su propia
     cantidad_disponible. No se promedia el costo del producto ni se
-    mezcla con lotes de otras facturas — quien consuma stock más
-    adelante (Ventas, mermas, etc.) debe descontar de estos lotes
-    empezando por el de fecha_emision más antigua
-    (FacturaRepository.listar_lotes_disponibles ya deja esa consulta
-    lista). Esta entrega solo cubre el lado de ENTRADA (registrar la
-    factura); el lado de consumo queda documentado pero no se
-    implementa acá para no tocar VentaService ni otros módulos ya
-    conectados.
+    mezcla con lotes de otras facturas. Las ventas y mermas descuentan
+    de estos lotes empezando por el de fecha_emision más antigua (ver
+    LoteService).
     """
 
     @staticmethod
@@ -160,6 +156,9 @@ class FacturaService:
                 "Revisa cantidades y costos."
             )
 
+        # Todos de una vez y en orden, para no cruzarse con una venta.
+        ProductoRepository.bloquear(db, [linea["producto_id"] for linea in lineas])
+
         factura = FacturaCompra(
             proveedor_id=proveedor_id,
             numero_factura=numero_factura,
@@ -254,21 +253,31 @@ class FacturaService:
         ofreciendo para consumo futuro. No hace DELETE físico — mismo
         criterio de todo el proyecto (nunca borrar filas ya guardadas).
         """
-        factura = FacturaRepository.obtener_por_id(db, factura_id)
+        factura = FacturaRepository.obtener_por_id(db, factura_id, bloquear=True)
         if factura is None:
             raise ValueError("Factura no encontrada.")
         if factura.estado == "anulada":
             raise ValueError("Esta factura ya está anulada.")
 
         detalles = FacturaRepository.listar_detalles(db, factura_id)
+        productos = ProductoRepository.bloquear(db, [d.producto_id for d in detalles])
+        for producto in productos.values():
+            LoteService.ajustar_al_stock(db, producto.id, producto.stock)
 
-        # Nota: esto asume que nadie consumió todavía stock de estos
-        # lotes (no hay módulo de salida FIFO implementado aún). El
-        # día que Ventas u otro módulo empiece a descontar de
-        # `cantidad_disponible`, esta reversa debe revisarse: no
-        # correspondería devolver `detalle.cantidad` completa si parte
-        # ya se vendió, sino solo `detalle.cantidad_disponible`.
         for detalle in detalles:
+            db.refresh(detalle)
+            if detalle.cantidad_disponible < detalle.cantidad:
+                salieron = detalle.cantidad - detalle.cantidad_disponible
+                raise ValueError(
+                    "Stock insuficiente: no se puede anular porque ya salió parte "
+                    f"de esta compra ({productos[detalle.producto_id].nombre}: "
+                    f"{salieron} de {detalle.cantidad})."
+                )
+
+        for detalle in detalles:
+            # El lote se vacía antes de bajar el stock, para no descontar
+            # de los lotes de otras facturas.
+            detalle.cantidad_disponible = 0
             InventarioService._aplicar_movimiento(
                 db,
                 producto_id=detalle.producto_id,
@@ -277,7 +286,6 @@ class FacturaService:
                 usuario_id=usuario_id,
                 motivo=f"Anulación factura Nº{factura.numero_factura}",
             )
-            detalle.cantidad_disponible = 0
 
         FacturaRepository.cambiar_estado(db, factura, "anulada")
 

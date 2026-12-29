@@ -471,7 +471,7 @@ document.addEventListener("DOMContentLoaded", () => {
         event.preventDefault();
 
         if (lineas.length === 0) {
-            alert("Agrega al menos un producto a la factura antes de guardarla.");
+            Avisos.mostrar("Agrega al menos un producto a la factura antes de guardarla.");
             return;
         }
 
@@ -503,19 +503,19 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     // =====================================================
-    // CONFIRMAR ANULACIÓN (reemplaza el alert() de demo)
+    // CONFIRMAR ANULACIÓN
     // =====================================================
 
     document.querySelectorAll("[data-confirm-anular]").forEach((form) => {
-        form.addEventListener("submit", (event) => {
-            const numero = form.dataset.number ?? "";
-            const confirmado = window.confirm(
-                `¿Anular la factura Nº ${numero}? Esto revierte el stock que había ingresado por sus líneas.`
-            );
+        form.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const confirmado = await Avisos.confirmar({
+                titulo: `¿Anular la factura Nº ${form.dataset.number ?? ""}?`,
+                texto: "Se descuenta del inventario el stock que había ingresado.",
+                boton: "Anular factura",
+            });
 
-            if (!confirmado) {
-                event.preventDefault();
-            }
+            if (confirmado !== null) form.submit();
         });
     });
 
@@ -561,7 +561,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 openModal(detailModal);
             } catch (error) {
                 console.error(error);
-                alert("No se pudo cargar el detalle de la factura.");
+                Avisos.mostrar("No se pudo cargar el detalle de la factura.", "error");
             }
         });
     });
