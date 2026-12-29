@@ -61,11 +61,11 @@
     --sobre-accion: var(--azul-800);
 
     /* Fondos. --fondo-pagina es lo que se ve detrás de las tarjetas */
-    --fondo: #fdfaf2;
+    --fondo: var(--azul-50);
     --fondo-pagina: var(--fondo);
-    --fondo-marcado: #f3efe3;
+    --fondo-marcado: #e9eff4;
     --superficie: #ffffff;
-    --superficie-suave: #fefcf7;
+    --superficie-suave: #f8fafc;
 
     /* Textos */
     --texto: var(--azul-800);

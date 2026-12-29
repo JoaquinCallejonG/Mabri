@@ -47,7 +47,7 @@ def luminosidad(nombre):
     ("texto", "fondos"),
     [
         ("texto", "fondo fondo-marcado superficie principal-suave"),
-        ("texto-secundario", "fondo superficie superficie-suave principal-tenue"),
+        ("texto-secundario", "fondo superficie superficie-suave principal-tenue principal-suave"),
         ("texto-tenue", "fondo superficie superficie-suave"),
         ("principal", "superficie principal-suave principal-tenue"),
         ("sobre-oscuro", "azul-500 principal principal-oscuro error error-oscuro"),

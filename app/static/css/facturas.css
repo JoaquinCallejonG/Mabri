@@ -153,7 +153,7 @@
 
 .invoice-stat--highlight {
     border-color: var(--principal-borde);
-    background: var(--principal-tenue);
+    background: var(--principal-suave);
 }
 
 .invoice-stat--highlight strong {
