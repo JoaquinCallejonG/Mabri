@@ -19,7 +19,7 @@
     border: 1px solid transparent;
     border-radius: var(--radio-medio);
     font-size: 0.95rem;
-    font-weight: 600;
+    font-weight: var(--peso-nombre);
 }
 
 .alert-success {
@@ -44,7 +44,7 @@
     border: 1px solid transparent;
     border-radius: var(--radio-medio);
     font: inherit;
-    font-weight: 700;
+    font-weight: var(--peso-boton);
     cursor: pointer;
     transition:
         background-color 160ms ease,
@@ -101,7 +101,7 @@
     padding: 6px;
     border: 0;
     font: inherit;
-    font-weight: 700;
+    font-weight: var(--peso-boton);
     background: transparent;
     cursor: pointer;
 }
@@ -121,7 +121,7 @@
     padding: 4px 10px;
     border-radius: var(--radio-pildora);
     font-size: 0.78rem;
-    font-weight: 800;
+    font-weight: var(--peso-nombre);
     line-height: 1;
 }
 
@@ -203,7 +203,7 @@
 .barcode-field label,
 .product-search label {
     font-size: 0.88rem;
-    font-weight: 750;
+    font-weight: var(--peso-etiqueta);
 }
 
 .form-field label span {
@@ -265,7 +265,7 @@
 .money-input > span {
     padding-left: 14px;
     color: var(--texto-secundario);
-    font-weight: 800;
+    font-weight: var(--peso-etiqueta);
 }
 
 .money-input input {
@@ -276,7 +276,7 @@
 .money-input--large input {
     min-height: 58px;
     font-size: 1.15rem;
-    font-weight: 800;
+    font-weight: var(--peso-titulo);
 }
 
 /* =========================================================
@@ -307,7 +307,7 @@
 .register-header__shift {
     color: var(--texto-secundario);
     font-size: 0.88rem;
-    font-weight: 700;
+    font-weight: var(--peso-etiqueta);
 }
 
 .register-header h1 {
@@ -411,7 +411,7 @@
     background: var(--principal);
     border-radius: var(--radio-chico);
     font-size: 0.85rem;
-    font-weight: 800;
+    font-weight: var(--peso-titulo);
 }
 
 /* =========================================================
@@ -468,7 +468,7 @@
 
 .barcode-field input {
     font-size: 1.05rem;
-    font-weight: 700;
+    font-weight: var(--peso-nombre);
 }
 
 .product-results-heading {
@@ -563,7 +563,7 @@
 
 .stock-label--low {
     color: var(--alerta);
-    font-weight: 750;
+    font-weight: var(--peso-nombre);
 }
 
 .add-product-button {
@@ -579,7 +579,7 @@
     border-radius: var(--radio-chico);
     font: inherit;
     font-size: 0.76rem;
-    font-weight: 800;
+    font-weight: var(--peso-boton);
     cursor: pointer;
 }
 
@@ -667,14 +667,14 @@
     background: var(--principal-suave);
     font: inherit;
     font-size: 1.05rem;
-    font-weight: 900;
+    font-weight: var(--peso-boton);
     cursor: pointer;
 }
 
 .quantity-control span {
     text-align: center;
     font-size: 0.83rem;
-    font-weight: 800;
+    font-weight: var(--peso-etiqueta);
 }
 
 .remove-item-button {
@@ -684,7 +684,7 @@
     border: 0;
     font: inherit;
     font-size: 0.74rem;
-    font-weight: 750;
+    font-weight: var(--peso-boton);
     cursor: pointer;
 }
 
@@ -782,7 +782,7 @@
 
 .summary-total span {
     font-size: 0.92rem;
-    font-weight: 750;
+    font-weight: var(--peso-etiqueta);
 }
 
 .summary-total strong {
@@ -807,7 +807,7 @@
     gap: 9px;
     margin-bottom: 13px;
     font-size: 0.95rem;
-    font-weight: 800;
+    font-weight: var(--peso-etiqueta);
 }
 
 .payment-methods .panel-step {
@@ -911,7 +911,7 @@
 
 .charge-button span {
     font-size: 1rem;
-    font-weight: 800;
+    font-weight: var(--peso-boton);
 }
 
 .charge-button strong {

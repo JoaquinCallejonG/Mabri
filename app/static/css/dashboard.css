@@ -24,7 +24,7 @@
     border-radius: var(--radio-medio);
     font: inherit;
     font-size: 0.9rem;
-    font-weight: 750;
+    font-weight: var(--peso-boton);
     text-decoration: none;
     cursor: pointer;
     transition:
@@ -72,7 +72,7 @@
 .text-link {
     color: var(--principal);
     font-size: 0.85rem;
-    font-weight: 750;
+    font-weight: var(--peso-boton);
     text-decoration: none;
 }
 
@@ -87,7 +87,7 @@
     padding: 4px 10px;
     border-radius: var(--radio-pildora);
     font-size: 0.74rem;
-    font-weight: 800;
+    font-weight: var(--peso-nombre);
     line-height: 1;
 }
 
@@ -117,7 +117,7 @@
     border: 1px solid transparent;
     border-radius: var(--radio-medio);
     font-size: 0.9rem;
-    font-weight: 650;
+    font-weight: var(--peso-nombre);
 }
 
 .alert--success {
@@ -149,7 +149,7 @@
     margin-bottom: 6px;
     color: var(--principal);
     font-size: 0.78rem;
-    font-weight: 800;
+    font-weight: var(--peso-etiqueta);
     text-transform: uppercase;
     letter-spacing: 0.04em;
 }
@@ -336,7 +336,7 @@
 .stat-card__heading > span {
     color: var(--texto-secundario);
     font-size: 0.79rem;
-    font-weight: 750;
+    font-weight: var(--peso-etiqueta);
 }
 
 .stat-card--featured .stat-card__heading > span {
@@ -460,7 +460,7 @@
 .quick-action__arrow {
     color: var(--principal) !important;
     font-size: 1.15rem !important;
-    font-weight: 800;
+    font-weight: var(--peso-boton);
 }
 
 /* =========================================================
@@ -650,7 +650,7 @@
     background: var(--superficie-suave);
     border-bottom: 1px solid var(--borde);
     font-size: 0.72rem;
-    font-weight: 750;
+    font-weight: var(--peso-etiqueta);
     text-align: left;
     white-space: nowrap;
 }
@@ -680,7 +680,7 @@
 
 .table-action a {
     color: var(--principal);
-    font-weight: 750;
+    font-weight: var(--peso-boton);
     text-decoration: none;
 }
 
@@ -706,7 +706,7 @@
     background: var(--exito-suave);
     border-radius: var(--radio-grande);
     font-size: 1.4rem;
-    font-weight: 900;
+    font-weight: var(--peso-titulo);
 }
 
 .empty-state svg {

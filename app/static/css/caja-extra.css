@@ -57,7 +57,7 @@
     background: var(--error);
     color: var(--sobre-oscuro);
     border: none;
-    font-weight: 600;
+    font-weight: var(--peso-boton);
     padding: 0.65rem 1.1rem;
     border-radius: var(--radio-chico);
     cursor: pointer;
@@ -348,7 +348,7 @@
 }
 
 .payment-breakdown > .is-total {
-    font-weight: 800;
+    font-weight: var(--peso-nombre);
     font-size: 0.95rem;
 }
 

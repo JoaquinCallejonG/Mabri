@@ -77,7 +77,7 @@ a {
     height: 42px;
     color: var(--sobre-oscuro);
     font-size: 1.05rem;
-    font-weight: 800;
+    font-weight: var(--peso-titulo);
     background: var(--principal);
     border-radius: var(--radio-medio);
     place-items: center;
@@ -111,7 +111,7 @@ a {
 
 .user-name {
     font-size: 0.92rem;
-    font-weight: 700;
+    font-weight: var(--peso-nombre);
 }
 
 .user-status {
@@ -123,7 +123,7 @@ a {
     padding: 9px 14px;
     color: var(--principal-oscuro);
     font-size: 0.84rem;
-    font-weight: 700;
+    font-weight: var(--peso-boton);
     cursor: pointer;
     background: var(--principal-suave);
     border-radius: var(--radio-medio);
@@ -191,7 +191,7 @@ a {
     height: 48px;
     color: var(--principal-oscuro);
     font-size: 1.2rem;
-    font-weight: 900;
+    font-weight: var(--peso-titulo);
     background: var(--fondo);
     border-radius: var(--radio-grande);
     box-shadow: 0 10px 30px rgb(var(--tinta) / 0.22);
@@ -226,7 +226,7 @@ a {
     width: fit-content;
     padding: 7px 11px;
     font-size: 0.74rem;
-    font-weight: 800;
+    font-weight: var(--peso-etiqueta);
     letter-spacing: 0.06em;
     text-transform: uppercase;
     border-radius: var(--radio-pildora);
@@ -273,7 +273,7 @@ a {
 .feature-number {
     color: rgb(var(--luz) / 0.46);
     font-size: 0.78rem;
-    font-weight: 800;
+    font-weight: var(--peso-etiqueta);
     letter-spacing: 0.08em;
 }
 
@@ -371,7 +371,7 @@ a {
 .form-group label {
     color: var(--texto);
     font-size: 0.84rem;
-    font-weight: 750;
+    font-weight: var(--peso-etiqueta);
 }
 
 .input-wrapper {
@@ -426,7 +426,7 @@ a {
     padding: 6px;
     color: var(--principal);
     font-size: 0.76rem;
-    font-weight: 800;
+    font-weight: var(--peso-boton);
     cursor: pointer;
     background: transparent;
 }
@@ -444,7 +444,7 @@ a {
     margin-top: 5px;
     padding: 0 20px;
     color: var(--sobre-accion);
-    font-weight: 800;
+    font-weight: var(--peso-boton);
     cursor: pointer;
     background: var(--accion);
     border-radius: var(--radio-medio);
@@ -492,7 +492,7 @@ a {
     height: 23px;
     color: var(--sobre-oscuro);
     font-size: 0.76rem;
-    font-weight: 900;
+    font-weight: var(--peso-titulo);
     background: var(--error);
     border-radius: 50%;
     place-items: center;
@@ -671,7 +671,7 @@ a {
     border-radius: var(--radio-grande);
     color: var(--sobre-oscuro);
     font-size: 20px;
-    font-weight: 800;
+    font-weight: var(--peso-titulo);
     background: var(--principal);
     box-shadow: 0 8px 20px rgb(var(--tinta) / 0.22);
 }
@@ -717,7 +717,7 @@ a {
     color: var(--principal);
     text-decoration: none;
     font-size: 14px;
-    font-weight: 700;
+    font-weight: var(--peso-boton);
     white-space: nowrap;
     transition: color .18s ease, background .18s ease, transform .18s ease, box-shadow .18s ease;
 }
@@ -767,7 +767,7 @@ a {
     color: var(--principal-oscuro);
     background: var(--principal-tenue);
     font-size: 14px;
-    font-weight: 800;
+    font-weight: var(--peso-titulo);
 }
 
 .app-user__information {
@@ -890,7 +890,7 @@ a {
     border: 1px solid;
     border-radius: var(--radio-medio);
     font-size: 14px;
-    font-weight: 600;
+    font-weight: var(--peso-nombre);
     line-height: 1.45;
 }
 
@@ -947,7 +947,7 @@ a {
     width: 26px;
     height: 26px;
     color: var(--sobre-oscuro);
-    font-weight: 900;
+    font-weight: var(--peso-titulo);
     background: var(--notificacion-color);
     border-radius: 50%;
 }
@@ -1008,7 +1008,7 @@ a {
     gap: 6px;
     margin-top: 16px;
     font-size: 0.88rem;
-    font-weight: 700;
+    font-weight: var(--peso-etiqueta);
 }
 
 .confirmacion input {
@@ -1030,7 +1030,7 @@ a {
     min-height: 44px;
     padding: 0 18px;
     font: inherit;
-    font-weight: 700;
+    font-weight: var(--peso-boton);
     border: 1px solid var(--borde);
     border-radius: var(--radio-medio);
     cursor: pointer;
@@ -1089,7 +1089,7 @@ a {
     background: var(--error);
     border-radius: var(--radio-pildora);
     font-size: 11px;
-    font-weight: 800;
+    font-weight: var(--peso-titulo);
     line-height: 19px;
     text-align: center;
 }

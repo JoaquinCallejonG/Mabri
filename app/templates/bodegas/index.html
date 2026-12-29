@@ -118,11 +118,11 @@
                         {% for fila in filas %}
                             <tr>
                                 <td><strong>{{ fila.nombre }}</strong></td>
-                                <td>{{ unidades(fila.sala) }}</td>
+                                <td class="numero">{{ unidades(fila.sala) }}</td>
                                 {% for bodega in columnas %}
-                                    <td>{{ unidades(fila.lugares.get(bodega.datos.id, 0)) }}</td>
+                                    <td class="numero">{{ unidades(fila.lugares.get(bodega.datos.id, 0)) }}</td>
                                 {% endfor %}
-                                <td><strong>{{ unidades(fila.total) }}</strong></td>
+                                <td><strong class="numero">{{ unidades(fila.total) }}</strong></td>
                             </tr>
                         {% endfor %}
                     </tbody>
@@ -172,7 +172,7 @@
                             <tr>
                                 <td><strong>{{ datos.nombre }}</strong><small>{{ datos.descripcion or "" }}</small></td>
                                 <td>{{ datos.ubicacion or "—" }}</td>
-                                <td>{{ unidades(bodega.unidades) }}</td>
+                                <td class="numero">{{ unidades(bodega.unidades) }}</td>
                                 <td>{{ "Activa" if activa else "Desactivada" }}</td>
                                 {% if es_admin %}
                                 <td>
@@ -227,7 +227,7 @@
                             <td><strong>{{ m.producto }}</strong></td>
                             <td>{{ m.bodega }}</td>
                             <td>{{ m.tipo | capitalize }}</td>
-                            <td>{{ unidades(m.cantidad) }}</td>
+                            <td class="numero">{{ unidades(m.cantidad) }}</td>
                             <td>{{ m.descripcion }}</td>
                         </tr>
                     {% endfor %}

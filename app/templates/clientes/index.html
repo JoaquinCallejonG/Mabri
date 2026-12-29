@@ -105,8 +105,8 @@
                                     <small>{{ cliente.rut or "Sin RUT" }}{% if not cliente.activo %} · Desactivado{% endif %}</small>
                                 </td>
                                 <td>{{ cliente.telefono or cliente.email or "—" }}</td>
-                                <td>{{ fila.compras }}</td>
-                                <td><strong>{{ pesos(fila.total) }}</strong></td>
+                                <td class="numero">{{ fila.compras }}</td>
+                                <td><strong class="numero">{{ pesos(fila.total) }}</strong></td>
                                 <td>{{ fila.ultima.strftime("%d/%m/%Y") if fila.ultima else "Sin compras" }}</td>
                                 <td>
                                     <div class="table-actions">

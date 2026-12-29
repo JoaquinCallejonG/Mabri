@@ -41,6 +41,7 @@ Usa Caja/Ventas (`app/services/venta_service.py`) como ejemplo a imitar.
 12. Colores, letras y bordes se definen solo en `static/css/tema.css`, desde sus escalas
     de azules y amarillos: nada verde, y el rojo es solo error o anular. El amarillo
     (`--accion`) es para el botón principal de la pantalla y nada más.
+    Negro solo en títulos y números importantes (`letras.css`, clase `numero`).
 
 ## Comandos
 

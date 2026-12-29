@@ -28,7 +28,7 @@
     border-radius: var(--radio-medio);
     color: var(--texto-secundario);
     font-size: 14px;
-    font-weight: 700;
+    font-weight: var(--peso-boton);
     text-decoration: none;
     white-space: nowrap;
 }
@@ -67,7 +67,7 @@
 .inventory-eyebrow {
     color: var(--principal) !important;
     font-size: 12px;
-    font-weight: 800;
+    font-weight: var(--peso-etiqueta);
     letter-spacing: 0.12em;
     text-transform: uppercase;
 }
@@ -86,7 +86,7 @@
     border-radius: var(--radio-medio);
     font-family: inherit;
     font-size: 14px;
-    font-weight: 800;
+    font-weight: var(--peso-boton);
     cursor: pointer;
 }
 
@@ -134,7 +134,7 @@
 .inventory-stat span {
     margin-bottom: 8px;
     font-size: 13px;
-    font-weight: 700;
+    font-weight: var(--peso-etiqueta);
 }
 
 .inventory-stat strong {
@@ -282,7 +282,7 @@
 .inventory-product__content span {
     color: var(--principal);
     font-size: 10px;
-    font-weight: 800;
+    font-weight: var(--peso-nombre);
     letter-spacing: 0.08em;
     text-transform: uppercase;
 }
@@ -318,7 +318,7 @@
     padding: 0 9px;
     border-radius: var(--radio-pildora);
     font-size: 10px;
-    font-weight: 800;
+    font-weight: var(--peso-nombre);
 }
 
 .stock-status--available {
@@ -360,7 +360,7 @@
     place-items: center;
     border-radius: var(--radio-medio);
     font-size: 19px;
-    font-weight: 800;
+    font-weight: var(--peso-titulo);
 }
 
 .movement-icon--entrada {
@@ -404,7 +404,7 @@
     padding: 3px 7px;
     border-radius: var(--radio-pildora);
     font-size: 9px;
-    font-weight: 800;
+    font-weight: var(--peso-nombre);
 }
 
 .movement-type--entrada {
@@ -492,7 +492,7 @@
 .modal-eyebrow {
     color: var(--principal);
     font-size: 11px;
-    font-weight: 800;
+    font-weight: var(--peso-etiqueta);
     letter-spacing: 0.1em;
     text-transform: uppercase;
 }
@@ -526,7 +526,7 @@
 .movement-types legend {
     color: var(--principal);
     font-size: 13px;
-    font-weight: 800;
+    font-weight: var(--peso-nombre);
 }
 
 .form-field label span,

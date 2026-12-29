@@ -64,3 +64,10 @@ def test_los_textos_se_leen(texto, fondos):
         claro, oscuro = sorted((luminosidad(texto), luminosidad(fondo)), reverse=True)
         contraste = (claro + 0.05) / (oscuro + 0.05)
         assert contraste >= 4.5, f"{texto} sobre {fondo}: {contraste:.1f}"
+
+
+def test_los_grosores_salen_del_tema():
+    """Negro solo en títulos y números: ninguna hoja escribe un grosor a mano."""
+    for hoja in CSS.glob("*.css"):
+        if hoja.name != "tema.css":
+            assert not re.search(r"font-weight:\s*\d", hoja.read_text()), hoja.name

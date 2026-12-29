@@ -265,7 +265,7 @@ Proveedores | Mabri POS
                                 </td>
 
                                 <td>
-                                    <strong>
+                                    <strong class="numero">
                                         ${{ "{:,.0f}".format(
                                             proveedor.total_comprado
                                         ).replace(",", ".") }}
@@ -367,8 +367,8 @@ Proveedores | Mabri POS
                                     <strong>{{ proveedor.nombre }}</strong>
                                     <small>{{ proveedor.rut }}</small>
                                 </td>
-                                <td>{{ proveedor.cantidad_facturas }}</td>
-                                <td>${{ "{:,.0f}".format(proveedor.total_comprado).replace(",", ".") }}</td>
+                                <td class="numero">{{ proveedor.cantidad_facturas }}</td>
+                                <td class="numero">${{ "{:,.0f}".format(proveedor.total_comprado).replace(",", ".") }}</td>
                                 <td>
                                     <div class="table-actions">
                                         <a href="/proveedores/{{ proveedor.id }}" class="table-action">Ver detalle</a>

@@ -129,7 +129,7 @@
                                     {% endfor %}
                                 </td>
                                 <td>{{ nombres_pago[venta.metodo_pago] }}</td>
-                                <td><strong>{{ pesos(venta.total) }}</strong></td>
+                                <td><strong class="numero">{{ pesos(venta.total) }}</strong></td>
                                 <td>
                                     <span class="invoice-status invoice-status--{{ 'anulada' if venta.estado == 'anulada' else 'pagada' }}">
                                         {{ venta.estado | capitalize }}
