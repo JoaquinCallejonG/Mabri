@@ -1,0 +1,51 @@
+"""V-01 y V-02: los colores viven solo en tema.css y se leen bien."""
+
+import re
+from pathlib import Path
+
+import pytest
+
+CSS = Path("app/static/css")
+TEMA = (CSS / "tema.css").read_text(encoding="utf-8")
+VARIABLES = dict(re.findall(r"--([\w-]+):\s*([^;]+);", TEMA))
+HOJAS = [hoja for hoja in sorted(CSS.glob("*.css")) if hoja.name != "tema.css"]
+
+
+@pytest.mark.parametrize("hoja", HOJAS, ids=lambda hoja: hoja.name)
+def test_ninguna_pantalla_escribe_colores_a_mano(hoja):
+    texto = re.sub(r"/\*.*?\*/", "", hoja.read_text(encoding="utf-8"), flags=re.S)
+    assert re.findall(r"#[0-9a-fA-F]{3,8}\b|(?:rgba?|hsla?)\(\s*\d[^)]*\)", texto) == []
+    assert all(linea.count("(") == linea.count(")") for linea in re.split("[;{}]", texto))
+    propias = set(re.findall(r"--([\w-]+):", texto))
+    usadas = set(re.findall(r"var\(--([\w-]+)", texto))
+    assert usadas - propias - VARIABLES.keys() == set()
+
+
+def luminosidad(nombre):
+    color = VARIABLES[nombre].lstrip("#")
+    canales = [int(color[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    r, g, b = (c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in canales)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+@pytest.mark.parametrize(
+    ("texto", "fondos"),
+    [
+        ("texto", "fondo fondo-marcado superficie principal-suave"),
+        ("texto-secundario", "fondo superficie superficie-suave principal-tenue"),
+        ("texto-tenue", "fondo superficie superficie-suave"),
+        ("principal", "superficie principal-suave principal-tenue"),
+        ("sobre-oscuro", "principal principal-oscuro error error-oscuro"),
+        ("sobre-accion", "accion accion-fuerte"),
+        ("error", "superficie error-suave"),
+        ("error-oscuro", "error-suave"),
+        ("alerta", "superficie alerta-suave"),
+        ("exito", "superficie exito-suave"),
+    ],
+)
+def test_los_textos_se_leen(texto, fondos):
+    """Contraste mínimo 4,5 a 1."""
+    for fondo in fondos.split():
+        claro, oscuro = sorted((luminosidad(texto), luminosidad(fondo)), reverse=True)
+        contraste = (claro + 0.05) / (oscuro + 0.05)
+        assert contraste >= 4.5, f"{texto} sobre {fondo}: {contraste:.1f}"

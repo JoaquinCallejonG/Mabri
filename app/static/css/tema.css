@@ -1,0 +1,89 @@
+/*
+ * TEMA DE MABRI: "Pizarra y amarillo", elegido por Joaquín el 29-12-2026.
+ *
+ * Único lugar donde se escriben colores, letras y bordes. Las demás hojas usan
+ * estas variables; tests/test_tema.py falla si alguna escribe un color a mano.
+ *
+ * Regla: el amarillo (--accion) es solo para el botón principal de la pantalla.
+ */
+
+@font-face {
+    font-family: "Bricolage Grotesque";
+    src: url("../fonts/bricolage-grotesque.woff2") format("woff2");
+    font-weight: 400 800;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Nunito Sans";
+    src: url("../fonts/nunito-sans.woff2") format("woff2");
+    font-weight: 400 900;
+    font-display: swap;
+}
+
+:root {
+    /* Letras */
+    --letra-titulos: "Bricolage Grotesque", system-ui, "Segoe UI", sans-serif;
+    --letra-textos: "Nunito Sans", system-ui, "Segoe UI", sans-serif;
+
+    /* Pizarra: menú, títulos, íconos y lo seleccionado */
+    --principal: #1e303d;
+    --principal-oscuro: #14222c;
+    --principal-suave: #dde3e8;
+    --principal-tenue: #eff2f4;
+    --principal-borde: #bcc6cd;
+    --sobre-oscuro: #ffffff;
+
+    /* Amarillo: el botón principal */
+    --accion: #f4bd2a;
+    --accion-fuerte: #e3a90f;
+    --sobre-accion: #1c2830;
+
+    /* Fondos */
+    --fondo: #faf6ec;
+    --fondo-marcado: #f1ebdc;
+    --superficie: #ffffff;
+    --superficie-suave: #fdfbf5;
+
+    /* Textos */
+    --texto: #1c2830;
+    --texto-secundario: #56636c;
+    --texto-tenue: #66727a;
+
+    /* Líneas */
+    --borde: #ddd8ca;
+    --borde-suave: #ebe7db;
+
+    /* Estados. El rojo y el verde significan siempre lo mismo. */
+    --error: #b3322b;
+    --error-oscuro: #8c231d;
+    --error-suave: #fbe9e7;
+    --error-borde: #ecc4bf;
+    --alerta: #85500b;
+    --alerta-suave: #fbefcf;
+    --alerta-borde: #e8cf8f;
+    --exito: #1f6b43;
+    --exito-suave: #e0f1e6;
+    --exito-borde: #b9dcc6;
+
+    /* Medios de pago en los gráficos */
+    --pago-efectivo: #4f8f69;
+    --pago-debito: #4c72a8;
+    --pago-credito: #8b639f;
+    --pago-transferencia: #b8731a;
+
+    /* Bordes redondeados */
+    --radio-chico: 12px;
+    --radio-medio: 16px;
+    --radio-grande: 22px;
+    --radio-enorme: 28px;
+    --radio-pildora: 999px;
+
+    /* Para sombras y transparencias: rgb(var(--tinta) / 0.1) */
+    --tinta: 28 40 48;
+    --luz: 255 255 255;
+
+    --sombra: 0 8px 24px rgb(var(--tinta) / 0.06);
+    --sombra-alta: 0 24px 70px rgb(var(--tinta) / 0.14);
+    --foco: 0 0 0 3px rgb(var(--tinta) / 0.16);
+}

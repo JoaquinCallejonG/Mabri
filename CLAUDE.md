@@ -38,6 +38,8 @@ Usa Caja/Ventas (`app/services/venta_service.py`) como ejemplo a imitar.
     nunca suman. Stock bajo o agotado: `InventarioService.estado_stock`.
 11. Nunca `alert`, `confirm` ni `prompt`: usa `Avisos` (`static/js/avisos.js`).
     Lo que necesita atención se agrega en `AvisosService`.
+12. Colores, letras y bordes se definen solo en `static/css/tema.css`. El amarillo
+    (`--accion`) es para el botón principal de la pantalla y nada más.
 
 ## Comandos
 

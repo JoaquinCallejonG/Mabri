@@ -2,42 +2,11 @@
    MABRI POS — DASHBOARD
 ========================================================= */
 
-:root {
-    --dashboard-primary: #2f6b4f;
-    --dashboard-primary-dark: #23513c;
-    --dashboard-primary-soft: #dce8df;
-
-    --dashboard-background: #f3f1ea;
-    --dashboard-surface: #ffffff;
-    --dashboard-surface-soft: #f8f7f2;
-
-    --dashboard-text: #1f2d27;
-    --dashboard-text-secondary: #68736d;
-
-    --dashboard-border: #d4d8d2;
-
-    --dashboard-success: #3f7d57;
-    --dashboard-success-soft: #e1eee5;
-
-    --dashboard-warning: #9b641c;
-    --dashboard-warning-soft: #f8ead2;
-
-    --dashboard-error: #a63c3c;
-    --dashboard-error-soft: #f7e3e3;
-
-    --dashboard-radius-sm: 10px;
-    --dashboard-radius-md: 14px;
-    --dashboard-radius-lg: 18px;
-
-    --dashboard-shadow:
-        0 8px 24px rgba(31, 45, 39, 0.06);
-}
-
 .dashboard-page {
     width: 100%;
     max-width: 1800px;
     margin: 0 auto;
-    color: var(--dashboard-text);
+    color: var(--texto);
 }
 
 /* =========================================================
@@ -52,7 +21,7 @@
     min-height: 44px;
     padding: 0 18px;
     border: 1px solid transparent;
-    border-radius: var(--dashboard-radius-sm);
+    border-radius: var(--radio-medio);
     font: inherit;
     font-size: 0.9rem;
     font-weight: 750;
@@ -71,7 +40,7 @@
 .button:focus-visible,
 .text-link:focus-visible,
 .quick-action:focus-visible {
-    outline: 3px solid rgba(47, 107, 79, 0.22);
+    outline: 3px solid rgb(var(--tinta) / 0.22);
     outline-offset: 3px;
 }
 
@@ -81,18 +50,18 @@
 }
 
 .button--primary {
-    color: #ffffff;
-    background: var(--dashboard-primary);
+    color: var(--sobre-accion);
+    background: var(--accion);
 }
 
 .button--primary:hover {
-    background: var(--dashboard-primary-dark);
+    background: var(--accion-fuerte);
 }
 
 .button--secondary {
-    color: var(--dashboard-primary-dark);
-    background: #ffffff;
-    border-color: var(--dashboard-border);
+    color: var(--principal-oscuro);
+    background: var(--superficie);
+    border-color: var(--borde);
 }
 
 .button--large {
@@ -101,7 +70,7 @@
 }
 
 .text-link {
-    color: var(--dashboard-primary);
+    color: var(--principal);
     font-size: 0.85rem;
     font-weight: 750;
     text-decoration: none;
@@ -116,51 +85,51 @@
     align-items: center;
     min-height: 27px;
     padding: 4px 10px;
-    border-radius: 999px;
+    border-radius: var(--radio-pildora);
     font-size: 0.74rem;
     font-weight: 800;
     line-height: 1;
 }
 
 .badge--success {
-    color: var(--dashboard-success);
-    background: var(--dashboard-success-soft);
+    color: var(--exito);
+    background: var(--exito-suave);
 }
 
 .badge--neutral {
-    color: var(--dashboard-text-secondary);
-    background: #e8e9e4;
+    color: var(--texto-secundario);
+    background: var(--fondo-marcado);
 }
 
 .badge--warning {
-    color: var(--dashboard-warning);
-    background: var(--dashboard-warning-soft);
+    color: var(--alerta);
+    background: var(--alerta-suave);
 }
 
 .badge--error {
-    color: var(--dashboard-error);
-    background: var(--dashboard-error-soft);
+    color: var(--error);
+    background: var(--error-suave);
 }
 
 .alert {
     margin-bottom: 18px;
     padding: 14px 16px;
     border: 1px solid transparent;
-    border-radius: var(--dashboard-radius-sm);
+    border-radius: var(--radio-medio);
     font-size: 0.9rem;
     font-weight: 650;
 }
 
 .alert--success {
-    color: var(--dashboard-success);
-    background: var(--dashboard-success-soft);
-    border-color: #c5ddcc;
+    color: var(--exito);
+    background: var(--exito-suave);
+    border-color: var(--principal-borde);
 }
 
 .alert--error {
-    color: var(--dashboard-error);
-    background: var(--dashboard-error-soft);
-    border-color: #e7c1c1;
+    color: var(--error);
+    background: var(--error-suave);
+    border-color: var(--error-borde);
 }
 
 /* =========================================================
@@ -178,7 +147,7 @@
 .dashboard-header__date {
     display: block;
     margin-bottom: 6px;
-    color: var(--dashboard-primary);
+    color: var(--principal);
     font-size: 0.78rem;
     font-weight: 800;
     text-transform: uppercase;
@@ -194,7 +163,7 @@
 .dashboard-header p {
     max-width: 680px;
     margin: 8px 0 0;
-    color: var(--dashboard-text-secondary);
+    color: var(--texto-secundario);
     line-height: 1.55;
 }
 
@@ -209,23 +178,23 @@
     gap: 24px;
     margin-bottom: 30px;
     padding: 22px 24px;
-    border: 1px solid var(--dashboard-border);
-    border-radius: var(--dashboard-radius-lg);
-    box-shadow: var(--dashboard-shadow);
+    border: 1px solid var(--borde);
+    border-radius: var(--radio-grande);
+    box-shadow: var(--sombra);
 }
 
 .register-status--open {
     background:
         linear-gradient(
             115deg,
-            var(--dashboard-primary-soft),
-            #ffffff 70%
+            var(--principal-suave),
+            var(--superficie) 70%
         );
-    border-color: #bfd1c4;
+    border-color: var(--principal-borde);
 }
 
 .register-status--closed {
-    background: var(--dashboard-surface);
+    background: var(--superficie);
 }
 
 .register-status__main {
@@ -240,9 +209,9 @@
     flex: 0 0 auto;
     width: 62px;
     height: 62px;
-    color: var(--dashboard-primary);
-    background: rgba(255, 255, 255, 0.78);
-    border-radius: 17px;
+    color: var(--principal);
+    background: rgb(var(--luz) / 0.78);
+    border-radius: var(--radio-grande);
 }
 
 .register-status__icon svg {
@@ -264,7 +233,7 @@
 
 .register-status p {
     margin: 0;
-    color: var(--dashboard-text-secondary);
+    color: var(--texto-secundario);
     font-size: 0.86rem;
 }
 
@@ -278,18 +247,18 @@
 .register-status__metrics > div {
     min-width: 125px;
     padding-right: 16px;
-    border-right: 1px solid var(--dashboard-border);
+    border-right: 1px solid var(--borde);
 }
 
 .register-status__metrics span {
     display: block;
     margin-bottom: 4px;
-    color: var(--dashboard-text-secondary);
+    color: var(--texto-secundario);
     font-size: 0.74rem;
 }
 
 .register-status__metrics strong {
-    color: var(--dashboard-primary-dark);
+    color: var(--principal-oscuro);
     font-size: 1.2rem;
 }
 
@@ -316,7 +285,7 @@
 
 .section-heading p {
     margin: 4px 0 0;
-    color: var(--dashboard-text-secondary);
+    color: var(--texto-secundario);
     font-size: 0.84rem;
 }
 
@@ -338,26 +307,22 @@
 .stat-card {
     min-width: 0;
     padding: 19px;
-    background: var(--dashboard-surface);
-    border: 1px solid var(--dashboard-border);
-    border-radius: var(--dashboard-radius-md);
-    box-shadow: var(--dashboard-shadow);
+    background: var(--superficie);
+    border: 1px solid var(--borde);
+    border-radius: var(--radio-grande);
+    box-shadow: var(--sombra);
 }
 
 .stat-card--featured {
     background:
-        linear-gradient(
-            145deg,
-            var(--dashboard-primary),
-            var(--dashboard-primary-dark)
-        );
-    color: #ffffff;
+        var(--principal);
+    color: var(--sobre-oscuro);
     border-color: transparent;
 }
 
 .stat-card--warning {
-    background: var(--dashboard-warning-soft);
-    border-color: #e3c897;
+    background: var(--alerta-suave);
+    border-color: var(--alerta-borde);
 }
 
 .stat-card__heading {
@@ -369,13 +334,13 @@
 }
 
 .stat-card__heading > span {
-    color: var(--dashboard-text-secondary);
+    color: var(--texto-secundario);
     font-size: 0.79rem;
     font-weight: 750;
 }
 
 .stat-card--featured .stat-card__heading > span {
-    color: rgba(255, 255, 255, 0.8);
+    color: rgb(var(--luz) / 0.8);
 }
 
 .stat-card__icon {
@@ -383,19 +348,19 @@
     place-items: center;
     width: 36px;
     height: 36px;
-    color: var(--dashboard-primary);
-    background: var(--dashboard-primary-soft);
-    border-radius: 10px;
+    color: var(--principal);
+    background: var(--principal-suave);
+    border-radius: var(--radio-medio);
 }
 
 .stat-card--featured .stat-card__icon {
-    color: #ffffff;
-    background: rgba(255, 255, 255, 0.16);
+    color: var(--sobre-oscuro);
+    background: rgb(var(--luz) / 0.16);
 }
 
 .stat-card--warning .stat-card__icon {
-    color: var(--dashboard-warning);
-    background: rgba(255, 255, 255, 0.6);
+    color: var(--alerta);
+    background: rgb(var(--luz) / 0.6);
 }
 
 .stat-card__icon svg {
@@ -413,13 +378,13 @@
 }
 
 .stat-card small {
-    color: var(--dashboard-text-secondary);
+    color: var(--texto-secundario);
     font-size: 0.75rem;
     line-height: 1.45;
 }
 
 .stat-card--featured small {
-    color: rgba(255, 255, 255, 0.72);
+    color: rgb(var(--luz) / 0.72);
 }
 
 /* =========================================================
@@ -439,11 +404,11 @@
     gap: 13px;
     min-width: 0;
     padding: 16px;
-    color: var(--dashboard-text);
-    background: var(--dashboard-surface);
-    border: 1px solid var(--dashboard-border);
-    border-radius: var(--dashboard-radius-md);
-    box-shadow: var(--dashboard-shadow);
+    color: var(--texto);
+    background: var(--superficie);
+    border: 1px solid var(--borde);
+    border-radius: var(--radio-grande);
+    box-shadow: var(--sombra);
     text-decoration: none;
     transition:
         transform 160ms ease,
@@ -452,12 +417,12 @@
 
 .quick-action:hover {
     transform: translateY(-2px);
-    border-color: #abbeb1;
+    border-color: var(--principal-borde);
 }
 
 .quick-action--primary {
-    background: var(--dashboard-primary-soft);
-    border-color: #bfd1c4;
+    background: var(--principal-suave);
+    border-color: var(--principal-borde);
 }
 
 .quick-action__icon {
@@ -465,14 +430,14 @@
     place-items: center;
     width: 46px;
     height: 46px;
-    color: var(--dashboard-primary);
-    background: var(--dashboard-primary-soft);
-    border-radius: 13px;
+    color: var(--principal);
+    background: var(--principal-suave);
+    border-radius: var(--radio-medio);
 }
 
 .quick-action--primary .quick-action__icon {
-    color: #ffffff;
-    background: var(--dashboard-primary);
+    color: var(--sobre-oscuro);
+    background: var(--principal);
 }
 
 .quick-action__icon svg {
@@ -487,13 +452,13 @@
 }
 
 .quick-action span {
-    color: var(--dashboard-text-secondary);
+    color: var(--texto-secundario);
     font-size: 0.72rem;
     line-height: 1.35;
 }
 
 .quick-action__arrow {
-    color: var(--dashboard-primary) !important;
+    color: var(--principal) !important;
     font-size: 1.15rem !important;
     font-weight: 800;
 }
@@ -512,10 +477,10 @@
 .dashboard-card {
     min-width: 0;
     padding: 21px;
-    background: var(--dashboard-surface);
-    border: 1px solid var(--dashboard-border);
-    border-radius: var(--dashboard-radius-lg);
-    box-shadow: var(--dashboard-shadow);
+    background: var(--superficie);
+    border: 1px solid var(--borde);
+    border-radius: var(--radio-grande);
+    box-shadow: var(--sombra);
 }
 
 /* =========================================================
@@ -549,40 +514,40 @@
 }
 
 .payment-item__dot--cash {
-    background: #3f7d57;
+    background: var(--pago-efectivo);
 }
 
 .payment-item__dot--debit {
-    background: #5275a8;
+    background: var(--pago-debito);
 }
 
 .payment-item__dot--credit {
-    background: #9069a6;
+    background: var(--pago-credito);
 }
 
 .payment-item__dot--transfer {
-    background: #b7791f;
+    background: var(--pago-transferencia);
 }
 
 .payment-item__progress {
     height: 8px;
     overflow: hidden;
-    background: #eceeea;
-    border-radius: 999px;
+    background: var(--principal-suave);
+    border-radius: var(--radio-pildora);
 }
 
 .payment-item__progress span {
     display: block;
     height: 100%;
     min-width: 0;
-    background: var(--dashboard-primary);
+    background: var(--principal);
     border-radius: inherit;
 }
 
 .payment-item small {
     display: block;
     margin-top: 5px;
-    color: var(--dashboard-text-secondary);
+    color: var(--texto-secundario);
     font-size: 0.7rem;
 }
 
@@ -601,7 +566,7 @@
     justify-content: space-between;
     gap: 14px;
     padding: 12px 4px;
-    border-bottom: 1px solid #eceeea;
+    border-bottom: 1px solid var(--principal-suave);
 }
 
 .low-stock-item:last-child {
@@ -621,9 +586,9 @@
     flex: 0 0 auto;
     width: 38px;
     height: 38px;
-    color: var(--dashboard-warning);
-    background: var(--dashboard-warning-soft);
-    border-radius: 10px;
+    color: var(--alerta);
+    background: var(--alerta-suave);
+    border-radius: var(--radio-medio);
 }
 
 .low-stock-item__icon svg {
@@ -642,7 +607,7 @@
 }
 
 .low-stock-item__main span {
-    color: var(--dashboard-text-secondary);
+    color: var(--texto-secundario);
     font-size: 0.71rem;
 }
 
@@ -652,12 +617,12 @@
 
 .low-stock-item__amount strong {
     display: block;
-    color: var(--dashboard-warning);
+    color: var(--alerta);
     font-size: 1.05rem;
 }
 
 .low-stock-item__amount span {
-    color: var(--dashboard-text-secondary);
+    color: var(--texto-secundario);
     font-size: 0.68rem;
 }
 
@@ -681,9 +646,9 @@
 
 .dashboard-table th {
     padding: 11px 12px;
-    color: var(--dashboard-text-secondary);
-    background: var(--dashboard-surface-soft);
-    border-bottom: 1px solid var(--dashboard-border);
+    color: var(--texto-secundario);
+    background: var(--superficie-suave);
+    border-bottom: 1px solid var(--borde);
     font-size: 0.72rem;
     font-weight: 750;
     text-align: left;
@@ -692,7 +657,7 @@
 
 .dashboard-table td {
     padding: 14px 12px;
-    border-bottom: 1px solid #eceeea;
+    border-bottom: 1px solid var(--principal-suave);
     vertical-align: middle;
 }
 
@@ -701,7 +666,7 @@
 }
 
 .dashboard-table tbody tr:hover {
-    background: #fafaf7;
+    background: var(--superficie-suave);
 }
 
 .table-money {
@@ -714,7 +679,7 @@
 }
 
 .table-action a {
-    color: var(--dashboard-primary);
+    color: var(--principal);
     font-weight: 750;
     text-decoration: none;
 }
@@ -737,9 +702,9 @@
     width: 54px;
     height: 54px;
     margin-bottom: 12px;
-    color: var(--dashboard-success);
-    background: var(--dashboard-success-soft);
-    border-radius: 15px;
+    color: var(--exito);
+    background: var(--exito-suave);
+    border-radius: var(--radio-grande);
     font-size: 1.4rem;
     font-weight: 900;
 }
@@ -756,7 +721,7 @@
 
 .empty-state p {
     margin: 6px 0 0;
-    color: var(--dashboard-text-secondary);
+    color: var(--texto-secundario);
     font-size: 0.78rem;
 }
 
@@ -837,9 +802,9 @@
 
     .register-status__metrics > div {
         padding: 11px;
-        background: rgba(255, 255, 255, 0.65);
+        background: rgb(var(--luz) / 0.65);
         border: 0;
-        border-radius: 10px;
+        border-radius: var(--radio-medio);
     }
 
     .register-status__metrics .button {
