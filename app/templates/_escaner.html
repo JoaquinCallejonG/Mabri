@@ -1,0 +1,24 @@
+{# Botón que abre la cámara (static/js/escaner.js).
+   `en`: selector del campo que recibe el código. Sin él, la pantalla decide
+   qué hacer escuchando el botón por su `id`. #}
+{% macro boton_escanear(id="", en="", texto="") %}
+<button
+    type="button"
+    class="boton-escanear{% if texto %} boton-escanear--con-texto{% endif %}"
+    {% if id %}id="{{ id }}"{% endif %}
+    {% if en %}data-escanear-en="{{ en }}"{% endif %}
+    aria-label="Escanear con la cámara"
+    title="Escanear con la cámara"
+>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path d="M4 8V5a1 1 0 0 1 1-1h3"></path>
+        <path d="M16 4h3a1 1 0 0 1 1 1v3"></path>
+        <path d="M20 16v3a1 1 0 0 1-1 1h-3"></path>
+        <path d="M8 20H5a1 1 0 0 1-1-1v-3"></path>
+        <path d="M8 9v6"></path>
+        <path d="M12 9v6"></path>
+        <path d="M16 9v6"></path>
+    </svg>
+    {% if texto %}<span>{{ texto }}</span>{% endif %}
+</button>
+{% endmacro %}

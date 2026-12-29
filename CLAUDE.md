@@ -43,6 +43,9 @@ Usa Caja/Ventas (`app/services/venta_service.py`) como ejemplo a imitar.
     de azules y amarillos: nada verde, y el rojo es solo error o anular. El amarillo
     (`--accion`) es para el botón principal de la pantalla y nada más.
     Negro solo en títulos y números importantes (`letras.css`, clase `numero`).
+13. Un código se escanea con `Escaner` (`static/js/escaner.js`) y el botón de
+    `_escaner.html`. Toda pantalla debe servir desde 320 px: lo común está en
+    `static/css/adaptable.css`, y las tablas que no caben pasan solas a tarjetas.
 
 ## Comandos
 

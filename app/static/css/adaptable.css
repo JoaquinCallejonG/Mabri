@@ -1,0 +1,346 @@
+/*
+ * CELULAR, TABLETA Y COMPUTADOR. Se carga al final: aquí va lo que es común a
+ * todas las pantallas. Lo propio de una pantalla sigue en su hoja.
+ */
+
+/* Lo oculto no se ve, aunque su tarjeta tenga `display: grid` o `flex`. Sin esto
+   los buscadores de Productos e Inventario no escondían nada. */
+[hidden] {
+    display: none !important;
+}
+
+/* ---------- Tablas que no caben: una tarjeta por fila (js/adaptable.js) ---------- */
+
+table.en-tarjetas,
+.en-tarjetas tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+}
+
+.en-tarjetas thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.en-tarjetas tbody tr:not([hidden]) {
+    display: block;
+    padding: 12px 16px;
+    border-top: 1px solid var(--borde);
+}
+
+.en-tarjetas tbody tr:first-child {
+    border-top: 0;
+}
+
+.en-tarjetas tbody td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: auto;
+    min-height: 32px;
+    padding: 3px 0;
+    border: 0;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.en-tarjetas td[data-etiqueta]:not([data-etiqueta=""])::before {
+    flex: none;
+    content: attr(data-etiqueta);
+    color: var(--texto-secundario);
+    font-size: 0.82rem;
+    font-weight: var(--peso-texto);
+    text-align: left;
+}
+
+/* El primer dato es el nombre: encabeza la tarjeta */
+.en-tarjetas tbody td:first-child {
+    font-size: 1rem;
+    text-align: left;
+}
+
+.en-tarjetas tbody td:first-child::before {
+    display: none;
+}
+
+.en-tarjetas td small {
+    display: block;
+}
+
+.en-tarjetas .table-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    min-width: 0;
+}
+
+.en-tarjetas td[data-etiqueta="Acciones"]::before {
+    display: none;
+}
+
+.en-tarjetas td[data-etiqueta="Acciones"] .table-actions {
+    justify-content: flex-start;
+    width: 100%;
+    padding-top: 6px;
+}
+
+.en-tarjetas td[data-etiqueta=""] {
+    justify-content: flex-end;
+}
+
+/* Con más espacio, los datos van en tres columnas */
+@media (min-width: 600px) {
+    .en-tarjetas tbody tr:not([hidden]) {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 2px 36px;
+    }
+
+    .en-tarjetas tbody td:first-child,
+    .en-tarjetas td[data-etiqueta="Acciones"],
+    .en-tarjetas td[colspan] {
+        grid-column: 1 / -1;
+    }
+}
+
+/* ---------- Dedo en vez de mouse ---------- */
+
+@media (pointer: coarse) {
+    /* Con menos de 16px, iPhone acerca la pantalla al tocar un campo. */
+    input:not([type="radio"], [type="checkbox"], [type="file"]),
+    select,
+    textarea {
+        font-size: 16px !important;
+    }
+
+    .button,
+    .table-action,
+    .text-button,
+    .calc-trigger,
+    .add-product-button,
+    .app-bell,
+    .app-logout,
+    .app-nav-toggle,
+    .notificacion__cerrar,
+    .modal__close,
+    .modal-close,
+    .product-modal__close,
+    .invoice-lines__remove,
+    .password-toggle,
+    [data-remove-item] {
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .invoice-lines__table input {
+        min-height: 44px;
+    }
+
+    .quantity-control {
+        grid-template-columns: 44px 36px 44px;
+    }
+
+    .quantity-control button {
+        width: 44px;
+        height: 44px;
+    }
+
+    .shift-table summary {
+        padding: 10px 0;
+    }
+}
+
+/* ---------- Ventanas: el alto real, sin contar la barra del navegador ---------- */
+
+@supports (height: 1dvh) {
+    .modal__dialog {
+        max-height: calc(100dvh - 16px);
+    }
+}
+
+/* ---------- Celular acostado: el menú no se queda ocupando la pantalla ---------- */
+
+@media (max-height: 480px) {
+    .app-header {
+        position: relative;
+    }
+}
+
+/* ---------- Hasta tableta ---------- */
+
+.barra-venta {
+    display: none;
+}
+
+@media (max-width: 980px) {
+    /* Caja sigue el orden de los pasos: productos, venta, pago. */
+    .pos-page .sale-panel {
+        order: 0;
+        scroll-margin-top: 84px;
+    }
+
+    .barra-venta:not([hidden]) {
+        position: fixed;
+        right: 12px;
+        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+        left: 12px;
+        z-index: 40;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 58px;
+        padding: 6px 8px 6px 18px;
+        color: var(--sobre-oscuro);
+        background: var(--principal);
+        border-radius: var(--radio-medio);
+        box-shadow: var(--sombra-alta);
+        text-decoration: none;
+    }
+
+    .barra-venta .numero {
+        color: inherit;
+        font-size: var(--numero-medio);
+    }
+
+    .barra-venta b {
+        white-space: nowrap;
+        margin-left: auto;
+        padding: 12px 16px;
+        color: var(--principal);
+        background: var(--superficie);
+        border-radius: var(--radio-chico);
+    }
+
+    .close-shift-wrap {
+        align-items: flex-start;
+    }
+
+    .close-shift-wrap .close-shift-button {
+        margin-left: 0;
+    }
+
+    .dashboard-header {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pos-page:has(.barra-venta:not([hidden])) {
+        padding-bottom: 80px;
+    }
+}
+
+/* ---------- Celular ---------- */
+
+@media (max-width: 700px) {
+    /* Indicadores de a dos: la lista queda a la vista mucho antes. */
+    .stats-grid,
+    .invoice-stats,
+    .inventory-stats,
+    .products-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    :is(.stats-grid, .invoice-stats, .inventory-stats, .products-stats) > :last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+    }
+
+    .stat-card,
+    .invoice-stat,
+    .inventory-stat,
+    .product-stat {
+        min-width: 0;
+        min-height: 0;
+        padding: 14px;
+    }
+
+    .stat-card__value,
+    .invoice-stat strong,
+    .inventory-stat strong,
+    .product-stat strong {
+        font-size: clamp(1.25rem, 6vw, 1.7rem);
+        overflow-wrap: anywhere;
+    }
+
+    .pos-page .register-header__actions {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .pos-page .shift-metric {
+        min-width: 0;
+    }
+
+    .pos-page .close-shift-wrap {
+        grid-column: 1 / -1;
+        align-items: stretch;
+        text-align: center;
+    }
+
+    .close-shift-wrap .close-shift-button {
+        justify-content: center;
+        width: 100%;
+    }
+
+    .invoices-panel__heading > span {
+        flex: none;
+        white-space: nowrap;
+    }
+
+    .pos-page .payment-method-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* Nombre arriba; cantidad y precio abajo */
+    .cart-item {
+        grid-template-columns: auto 1fr auto;
+    }
+
+    .cart-item__info {
+        grid-column: 1 / -1;
+    }
+
+    .cart-item > strong {
+        text-align: right;
+    }
+
+    .caja-product-card .product-card__content {
+        padding: 12px 14px;
+    }
+
+    .caja-product-card h4 {
+        min-height: 0;
+    }
+
+    .caja-product-card .product-card__footer {
+        margin-top: 6px;
+    }
+
+    .invoice-lines {
+        margin-inline: 12px;
+        padding: 14px;
+    }
+
+    .invoice-lines__table.en-tarjetas tbody tr {
+        padding-inline: 0;
+    }
+
+    .login-presentation .presentation-message {
+        margin-top: 22px;
+    }
+
+    .login-presentation .presentation-message h1 {
+        font-size: 1.7rem;
+    }
+
+    .login-presentation .presentation-message > p {
+        display: none;
+    }
+
+    .login-access {
+        padding-top: 20px;
+    }
+}

@@ -455,7 +455,8 @@
 
 /* El marco lo dibuja el contenedor: si no, tapa el ícono. */
 .barcode-field__control input:focus,
-.product-search__control input:focus {
+.product-search__control input:focus,
+.money-input input:focus {
     outline: 0;
 }
 

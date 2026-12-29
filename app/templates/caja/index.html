@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_escaner.html" import boton_escanear %}
 
 {% block title %}
 Caja | Mabri POS
@@ -354,6 +355,13 @@ Caja | Mabri POS
          ZONA PRINCIPAL
     ================================================== -->
 
+    <!-- En celular y tableta la venta queda más abajo: esta barra lleva a ella. -->
+    <a class="barra-venta" href="#venta-actual" data-barra-venta hidden>
+        <span data-barra-cantidad></span>
+        <strong class="numero" data-barra-total></strong>
+        <b>Ver venta</b>
+    </a>
+
     <section class="pos-layout">
 
 
@@ -417,6 +425,8 @@ Caja | Mabri POS
                         placeholder="Escanea o escribe el código"
                         autocomplete="off"
                     >
+
+                    {{ boton_escanear(id="escanear-venta", texto="Cámara") }}
 
                 </div>
 
@@ -587,7 +597,7 @@ Caja | Mabri POS
              oculta [data-cart-empty] según corresponda.)
         ============================================== -->
 
-        <aside class="pos-panel sale-panel">
+        <aside class="pos-panel sale-panel" id="venta-actual">
 
             <div
                 class="panel-heading"
@@ -1287,6 +1297,7 @@ Caja | Mabri POS
 {% endblock %}
 
 {% block extra_js %}
+<script src="{{ url_for('static', path='js/escaner.js') }}" defer></script>
 
 <script
     src="{{ url_for('static', path='js/caja.js') }}"

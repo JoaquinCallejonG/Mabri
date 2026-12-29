@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_escaner.html" import boton_escanear %}
 
 
 {% block title %}
@@ -147,7 +148,7 @@ Inventario | Mabri POS
 
             <div class="inventory-toolbar">
 
-                <div class="inventory-search">
+                <div class="inventory-search con-escaner">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
 
                     <input
@@ -155,6 +156,8 @@ Inventario | Mabri POS
                         type="search"
                         placeholder="Buscar producto o código"
                     >
+
+                    {{ boton_escanear(en="#inventory-product-search") }}
                 </div>
 
 
@@ -642,6 +645,7 @@ Inventario | Mabri POS
 
 
 {% block extra_js %}
+<script src="{{ url_for('static', path='js/escaner.js') }}" defer></script>
 <script
     src="{{ url_for('static', path='js/inventario.js') }}"
     defer
