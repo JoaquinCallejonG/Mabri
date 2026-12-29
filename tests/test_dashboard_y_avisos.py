@@ -113,7 +113,7 @@ def test_avisa_facturas_hasta_pagarlas(
         fecha_vencimiento=hoy() + timedelta(days=dias),
     )
     assert titulos(db) == esperado
-    FacturaService.marcar_pagada(db, factura.id)
+    FacturaService.marcar_pagada(db, factura.id, usuario.id)
     assert titulos(db) == []
 
 

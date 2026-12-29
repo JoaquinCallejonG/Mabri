@@ -1,9 +1,11 @@
 from datetime import date
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from app.models.factura import FacturaCompra, FacturaDetalle
+from app.models.factura import FacturaCambio, FacturaCompra, FacturaDetalle
+from app.models.usuario import Usuario
+from app.models.venta import Venta, VentaConsumo, VentaDetalle
 
 
 class FacturaRepository:
@@ -90,7 +92,7 @@ class FacturaRepository:
         """{factura_id: cantidad de líneas}"""
         sentencia = select(
             FacturaDetalle.factura_id, func.count(FacturaDetalle.id)
-        ).group_by(FacturaDetalle.factura_id)
+        ).where(FacturaDetalle.cantidad > 0).group_by(FacturaDetalle.factura_id)
         return dict(tuple(fila) for fila in db.execute(sentencia))
 
     @staticmethod
@@ -120,7 +122,7 @@ class FacturaRepository:
                 FacturaCompra.monto_total,
             )
             .join(FacturaCompra, FacturaCompra.id == FacturaDetalle.factura_id)
-            .where(FacturaCompra.estado != "anulada")
+            .where(FacturaCompra.estado != "anulada", FacturaDetalle.cantidad > 0)
             .distinct(FacturaDetalle.producto_id)
             .order_by(
                 FacturaDetalle.producto_id,
@@ -137,10 +139,75 @@ class FacturaRepository:
     def listar_detalles(db: Session, factura_id: int) -> list[FacturaDetalle]:
         sentencia = (
             select(FacturaDetalle)
-            .where(FacturaDetalle.factura_id == factura_id)
+            .where(FacturaDetalle.factura_id == factura_id, FacturaDetalle.cantidad > 0)
             .order_by(FacturaDetalle.id)
         )
         return list(db.scalars(sentencia).all())
+
+    @staticmethod
+    def unidades_vendidas(db: Session, detalle_ids) -> dict[int, int]:
+        """{id de la línea: unidades suyas en ventas no anuladas}."""
+        db.flush()
+        sentencia = (
+            select(VentaConsumo.factura_detalle_id, func.sum(VentaConsumo.cantidad))
+            .join(VentaDetalle, VentaDetalle.id == VentaConsumo.venta_detalle_id)
+            .join(Venta, Venta.id == VentaDetalle.venta_id)
+            .where(
+                VentaConsumo.factura_detalle_id.in_(detalle_ids),
+                Venta.estado != "anulada",
+            )
+            .group_by(VentaConsumo.factura_detalle_id)
+        )
+        return {detalle: int(unidades) for detalle, unidades in db.execute(sentencia)}
+
+    @staticmethod
+    def corregir_costo_de_ventas(db: Session, detalle_id: int, costo: int) -> None:
+        """
+        Pasa el costo corregido de un lote a las ventas que ya salieron de él,
+        y vuelve a sumar el costo de esas líneas de venta.
+        """
+        db.flush()
+        db.execute(
+            update(VentaConsumo)
+            .where(VentaConsumo.factura_detalle_id == detalle_id)
+            .values(costo_unitario=costo)
+        )
+        lineas = select(VentaConsumo.venta_detalle_id).where(
+            VentaConsumo.factura_detalle_id == detalle_id
+        )
+        suma = (
+            select(func.sum(VentaConsumo.cantidad * VentaConsumo.costo_unitario))
+            .where(VentaConsumo.venta_detalle_id == VentaDetalle.id)
+            .scalar_subquery()
+        )
+        db.execute(
+            update(VentaDetalle).where(VentaDetalle.id.in_(lineas)).values(costo_total=suma)
+        )
+
+    @staticmethod
+    def agregar_cambio(db: Session, factura_id: int, usuario_id: int, detalle: str) -> None:
+        db.add(FacturaCambio(factura_id=factura_id, usuario_id=usuario_id, detalle=detalle))
+
+    @staticmethod
+    def listar_cambios(db: Session, factura_id: int) -> list[tuple[FacturaCambio, str]]:
+        """[(cambio, nombre de quien lo hizo)], del más nuevo al más antiguo."""
+        db.flush()
+        sentencia = (
+            select(FacturaCambio, Usuario.nombre)
+            .join(Usuario, Usuario.id == FacturaCambio.usuario_id)
+            .where(FacturaCambio.factura_id == factura_id)
+            .order_by(FacturaCambio.id.desc())
+        )
+        return [tuple(fila) for fila in db.execute(sentencia)]
+
+    @staticmethod
+    def ultimo_cambio(db: Session, factura_id: int) -> int:
+        db.flush()
+        return db.scalar(
+            select(func.coalesce(func.max(FacturaCambio.id), 0)).where(
+                FacturaCambio.factura_id == factura_id
+            )
+        )
 
     @staticmethod
     def cambiar_estado(db: Session, factura: FacturaCompra, nuevo_estado: str) -> FacturaCompra:

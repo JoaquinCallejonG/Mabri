@@ -42,7 +42,14 @@ document.addEventListener("DOMContentLoaded", () => {
         cantidad: Number(createForm?.dataset.maxCantidad),
         costo_unitario: Number(createForm?.dataset.maxCostoUnitario),
         total: Number(createForm?.dataset.maxTotal),
+        ajuste: Number(createForm?.dataset.maxAjuste),
+        archivo: Number(createForm?.dataset.maxArchivo),
     };
+
+    const printedTotal = document.getElementById("invoice-printed-total");
+
+    // null: se registra una nueva. Con datos: se corrige esa factura.
+    let corrigiendo = null;
 
     // =====================================================
     // CATÁLOGO DE PRODUCTOS (para buscar líneas de la factura)
@@ -56,8 +63,9 @@ document.addEventListener("DOMContentLoaded", () => {
         console.error("No se pudo leer el catálogo de productos:", error);
     }
 
-    // Estado en memoria de las líneas de la factura que se está
-    // armando. Cada línea = { producto_id, nombre, cantidad, costo_unitario }.
+    // Estado en memoria de las líneas de la factura que se está armando.
+    // Cada línea = { detalle_id, producto_id, nombre, cantidad, costo_unitario }.
+    // detalle_id solo viene en las líneas que la factura ya tenía.
     // cantidad y costo_unitario guardan lo tecleado; se leen con leerEntero().
     let lineas = [];
 
@@ -87,7 +95,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     document.querySelectorAll("[data-open-invoice-modal]").forEach((button) => {
         button.addEventListener("click", () => {
-            resetearFormularioFactura();
+            prepararFormulario(null);
             openModal(createModal);
         });
     });
@@ -167,10 +175,75 @@ document.addEventListener("DOMContentLoaded", () => {
     // CONSTRUCTOR DE LÍNEAS (LOTES FIFO)
     // =====================================================
 
-    function resetearFormularioFactura() {
+    const textoInicial = ["eyebrow", "title", "help"].map(
+        (parte) => document.getElementById(`invoice-form-${parte}`)?.textContent
+    );
+
+    // El mismo formulario sirve para registrar (null) y para corregir.
+    function prepararFormulario(factura) {
+        corrigiendo = factura;
         createForm?.reset();
         limpiarDuplicada();
-        lineas = [];
+        createForm.action = factura ? `/facturas/${factura.id}/modificar` : "/facturas/crear";
+        createForm.querySelectorAll("[data-proveedor-extra]").forEach((opcion) => opcion.remove());
+
+        const textos = factura
+            ? [
+                "Corregir compra",
+                `Corregir factura Nº ${factura.numero_factura}`,
+                "Cambia lo que quedó mal. El inventario, los costos y los totales se recalculan solos, aunque ya esté pagada.",
+            ]
+            : textoInicial;
+        ["eyebrow", "title", "help"].forEach((parte, indice) => {
+            document.getElementById(`invoice-form-${parte}`).textContent = textos[indice];
+        });
+        submitButton.textContent = factura ? "Guardar corrección" : "Guardar factura";
+        submitButton.disabled = false;
+
+        // Un campo desactivado no se envía.
+        const mostrarGrupo = (selector, visible) =>
+            createForm.querySelectorAll(selector).forEach((grupo) => {
+                grupo.hidden = !visible;
+                grupo.querySelectorAll("input, select").forEach((campo) => {
+                    campo.disabled = !visible;
+                });
+            });
+        mostrarGrupo("[data-solo-crear]", !factura);
+        mostrarGrupo("[data-solo-corregir]", Boolean(factura));
+        const ultimoCambio = document.getElementById("invoice-last-change");
+        ultimoCambio.disabled = !factura;
+
+        if (factura) {
+            const proveedor = String(factura.proveedor_id);
+            if (![...providerSelect.options].some((opcion) => opcion.value === proveedor)) {
+                const opcion = new Option(`${factura.proveedor} (desactivado)`, proveedor);
+                opcion.dataset.proveedorExtra = "";
+                providerSelect.add(opcion);
+            }
+            const valores = {
+                proveedor_id: proveedor,
+                numero_factura: factura.numero_factura,
+                rut_empresa: factura.rut_empresa,
+                fecha_emision: factura.fecha_emision,
+                fecha_vencimiento: factura.fecha_vencimiento,
+                porcentaje_iva: factura.porcentaje_iva,
+                total_impreso: factura.ajuste ? factura.monto_total : "",
+                estado: factura.estado === "pagada" ? "pagada" : "pendiente",
+                ultimo_cambio: factura.ultimo_cambio,
+            };
+            Object.entries(valores).forEach(([nombre, valor]) => {
+                createForm.elements[nombre].value = valor;
+            });
+        }
+
+        lineas = (factura?.lineas ?? []).map((linea) => ({
+            detalle_id: linea.detalle_id,
+            producto_id: linea.producto_id,
+            nombre: linea.producto,
+            cantidad: String(linea.cantidad),
+            costo_unitario: String(linea.costo_unitario),
+            vendidas: linea.vendidas,
+        }));
         renderizarLineas();
         if (lineProductSearch) lineProductSearch.value = "";
         ocultarResultadosBusqueda();
@@ -210,7 +283,7 @@ document.addEventListener("DOMContentLoaded", () => {
             .map(
                 (producto) => `
                 <div class="invoice-lines__result-item" data-product-id="${producto.id}">
-                    <span>${producto.nombre}</span>
+                    <span data-result-name></span>
                     <small>Stock actual: ${producto.stock}</small>
                 </div>
             `
@@ -219,7 +292,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
         lineProductResults.hidden = false;
 
-        lineProductResults.querySelectorAll("[data-product-id]").forEach((item) => {
+        lineProductResults.querySelectorAll("[data-product-id]").forEach((item, indice) => {
+            item.querySelector("[data-result-name]").textContent = resultados[indice].nombre;
             item.addEventListener("click", () => {
                 agregarLinea(Number(item.dataset.productId));
                 if (lineProductSearch) lineProductSearch.value = "";
@@ -264,8 +338,14 @@ document.addEventListener("DOMContentLoaded", () => {
         renderizarLineas();
     }
 
-    function quitarLinea(productoId) {
-        lineas = lineas.filter((linea) => linea.producto_id !== productoId);
+    function quitarLinea(quitada) {
+        if (quitada.vendidas > 0) {
+            Avisos.mostrar(
+                `De ${quitada.nombre} ya se vendieron ${quitada.vendidas} unidades de esta compra: no se puede quitar.`
+            );
+            return;
+        }
+        lineas = lineas.filter((linea) => linea !== quitada);
         renderizarLineas();
     }
 
@@ -280,13 +360,16 @@ document.addEventListener("DOMContentLoaded", () => {
         return (leerEntero(linea.cantidad) ?? 0) * (leerEntero(linea.costo_unitario) ?? 0);
     }
 
-    function errorDeCampo(campo, valor) {
+    function errorDeCampo(campo, valor, linea) {
         const numero = leerEntero(valor);
         const esCantidad = campo === "cantidad";
         const nombre = esCantidad ? "La cantidad" : "El costo unitario";
 
         if (numero === null) return `${nombre} debe ser un número entero.`;
         if (esCantidad && numero < 1) return "La cantidad debe ser al menos 1.";
+        if (esCantidad && numero < (linea?.vendidas ?? 0)) {
+            return `De ${linea.nombre} ya se vendieron ${linea.vendidas} unidades: la cantidad no puede ser menor.`;
+        }
 
         const maximo = esCantidad ? limites.cantidad : limites.costo_unitario;
         if (numero > maximo) {
@@ -307,12 +390,24 @@ document.addEventListener("DOMContentLoaded", () => {
         let aviso = "";
 
         invoiceLinesBody?.querySelectorAll("[data-line-field]").forEach((input) => {
-            const error = errorDeCampo(input.dataset.lineField, input.value);
+            const linea = lineas[input.closest("tr").rowIndex - 1];
+            const error = errorDeCampo(input.dataset.lineField, input.value, linea);
             input.setCustomValidity(error);
             aviso ||= error;
         });
 
-        if (!aviso && calcularTotales().total > limites.total) {
+        const { neto, iva, ajuste, total } = calcularTotales();
+        const escrito = printedTotal?.value.replace(/[$\s]/g, "") ?? "";
+        const totalMalo = escrito !== "" && leerEntero(escrito) === null;
+        const totalLejos = Math.abs(ajuste) * 100 > (neto + iva) * limites.ajuste;
+        printedTotal?.setCustomValidity(
+            totalMalo || (lineas.length && totalLejos) ? "Revisa el total impreso." : ""
+        );
+        if (!aviso && totalMalo) {
+            aviso = "El total impreso debe ser un número entero de pesos.";
+        } else if (!aviso && lineas.length && totalLejos) {
+            aviso = `El total impreso está muy lejos de lo que suman los productos con IVA (${formatMoney(neto + iva)}). Revísalo.`;
+        } else if (!aviso && total > limites.total) {
             aviso = `El total supera ${formatMoney(limites.total)}. Revisa cantidades y costos.`;
         }
 
@@ -384,7 +479,7 @@ document.addEventListener("DOMContentLoaded", () => {
             });
 
             fila.querySelector(".invoice-lines__remove").addEventListener("click", () => {
-                quitarLinea(linea.producto_id);
+                quitarLinea(linea);
             });
         });
 
@@ -395,11 +490,17 @@ document.addEventListener("DOMContentLoaded", () => {
         const neto = lineas.reduce((suma, linea) => suma + subtotalLinea(linea), 0);
         const tasa = Number(taxRateInput?.value) || 0;
         const iva = Math.round(neto * (tasa / 100));
-        return { neto, iva, total: neto + iva };
+        const impreso = leerEntero(printedTotal?.value.replace(/[$\s]/g, ""));
+        const ajuste = impreso === null ? 0 : impreso - neto - iva;
+        return { neto, iva, ajuste, total: neto + iva + ajuste };
     }
 
     function actualizarTotales() {
-        const { neto, iva, total } = calcularTotales();
+        const { neto, iva, ajuste, total } = calcularTotales();
+        const cajaAjuste = document.getElementById("preview-adjust-box");
+        if (cajaAjuste) cajaAjuste.hidden = ajuste === 0;
+        const montoAjuste = document.getElementById("preview-adjust");
+        if (montoAjuste) montoAjuste.textContent = formatMoney(ajuste);
 
         if (previewNet) previewNet.textContent = formatMoney(neto);
         if (previewTax) previewTax.textContent = formatMoney(iva);
@@ -409,6 +510,40 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     taxRateInput?.addEventListener("input", actualizarTotales);
+    printedTotal?.addEventListener("input", actualizarTotales);
+
+    // =====================================================
+    // DOCUMENTO DE LA FACTURA (PDF o fotos)
+    // =====================================================
+
+    // Se revisa antes de enviar: si el servidor lo rechaza se pierde lo escrito.
+    function errorDeArchivos(input) {
+        const archivos = [...input.files];
+        const permitidos = input.accept.split(",");
+        if (archivos.some((archivo) => !permitidos.includes(archivo.type))) {
+            return "El documento debe ser un PDF o una foto JPG, PNG o WEBP.";
+        }
+        if (archivos.some((archivo) => archivo.size > limites.archivo)) {
+            return `Cada archivo puede pesar hasta ${limites.archivo / 1048576} MB.`;
+        }
+        if (archivos.length > 1 && archivos.some((archivo) => archivo.type === "application/pdf")) {
+            return "Sube un solo PDF, o varias fotos, pero no mezclados.";
+        }
+        return archivos.length > 10 ? "Sube hasta 10 fotos por factura." : "";
+    }
+
+    document.querySelectorAll("[data-archivos]").forEach((input) => {
+        input.addEventListener("change", () => {
+            const error = errorDeArchivos(input);
+            if (error) {
+                input.value = "";
+                Avisos.mostrar(error);
+                return;
+            }
+            const form = input.closest("[data-adjuntar]");
+            if (form && input.files.length) form.submit();
+        });
+    });
 
     // =====================================================
     // AVISO DE FACTURA DUPLICADA
@@ -442,6 +577,7 @@ document.addEventListener("DOMContentLoaded", () => {
             proveedor_id: providerSelect.value,
             numero_factura: numberInput.value,
         });
+        if (corrigiendo) parametros.set("factura_id", corrigiendo.id);
 
         try {
             const respuesta = await fetch(`/facturas/duplicada?${parametros}`);
@@ -486,6 +622,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         const payload = lineas.map((linea) => ({
+            detalle_id: linea.detalle_id ?? null,
             producto_id: linea.producto_id,
             cantidad: leerEntero(linea.cantidad),
             costo_unitario: leerEntero(linea.costo_unitario),
@@ -523,15 +660,30 @@ document.addEventListener("DOMContentLoaded", () => {
     // MODAL DE DETALLE (trae las líneas por fetch)
     // =====================================================
 
+    async function traerFactura(facturaId) {
+        const respuesta = await fetch(`/facturas/${facturaId}/detalle`);
+        if (!respuesta.ok) throw new Error("No se pudo cargar el detalle.");
+        return respuesta.json();
+    }
+
+    document.querySelectorAll("[data-edit-invoice]").forEach((button) => {
+        button.addEventListener("click", async () => {
+            try {
+                prepararFormulario(await traerFactura(button.dataset.id));
+                openModal(createModal);
+            } catch (error) {
+                console.error(error);
+                Avisos.mostrar("No se pudo abrir la factura para corregirla.", "error");
+            }
+        });
+    });
+
     document.querySelectorAll("[data-view-invoice]").forEach((button) => {
         button.addEventListener("click", async () => {
             const facturaId = button.dataset.id;
 
             try {
-                const respuesta = await fetch(`/facturas/${facturaId}/detalle`);
-                if (!respuesta.ok) throw new Error("No se pudo cargar el detalle.");
-
-                const datos = await respuesta.json();
+                const datos = await traerFactura(facturaId);
 
                 document.getElementById("detail-invoice-title").textContent =
                     `Factura Nº ${datos.numero_factura}`;
@@ -541,22 +693,34 @@ document.addEventListener("DOMContentLoaded", () => {
                 document.getElementById("detail-tax").textContent = formatMoney(datos.iva);
                 document.getElementById("detail-total").textContent = formatMoney(datos.monto_total);
 
-                const detailLinesBody = document.getElementById("detail-lines-body");
-                if (detailLinesBody) {
-                    detailLinesBody.innerHTML = (datos.lineas || [])
-                        .map(
-                            (linea) => `
-                            <tr>
-                                <td>${linea.producto}</td>
-                                <td>${linea.cantidad}</td>
-                                <td>${formatMoney(linea.costo_unitario)}</td>
-                                <td>${formatMoney(linea.subtotal)}</td>
-                                <td>${linea.cantidad_disponible}</td>
-                            </tr>
-                        `
-                        )
-                        .join("");
-                }
+                document.getElementById("detail-adjust").textContent = formatMoney(datos.ajuste);
+                document.getElementById("detail-adjust-box").hidden = !datos.ajuste;
+
+                document.getElementById("detail-lines-body").replaceChildren(
+                    ...datos.lineas.map((linea) => {
+                        const fila = document.createElement("tr");
+                        [
+                            linea.producto,
+                            linea.cantidad,
+                            formatMoney(linea.costo_unitario),
+                            formatMoney(linea.subtotal),
+                            linea.cantidad_disponible,
+                        ].forEach((valor) => {
+                            fila.insertCell().textContent = valor;
+                        });
+                        return fila;
+                    })
+                );
+
+                document.getElementById("detail-changes").replaceChildren(
+                    ...datos.cambios.map((cambio) => {
+                        const item = document.createElement("li");
+                        const quien = document.createElement("small");
+                        quien.textContent = `${cambio.fecha} · ${cambio.usuario}`;
+                        item.append(cambio.detalle, quien);
+                        return item;
+                    })
+                );
 
                 openModal(detailModal);
             } catch (error) {

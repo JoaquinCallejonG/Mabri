@@ -23,6 +23,9 @@ Facturas | Mabri POS
 {% set facturas_lista = facturas | default([]) %}
 {% set resumen_facturas = resumen | default({}) %}
 {% set proveedores_lista = proveedores | default([]) %}
+{# Sin image/*: así el iPhone convierte sus fotos HEIC a JPG. #}
+{% set tipos_archivo = "application/pdf,image/jpeg,image/png,image/webp" %}
+{% set es_admin = usuario.rol == "administrador" %}
 
 
 <section class="invoices-page">
@@ -52,6 +55,7 @@ Facturas | Mabri POS
 
         <div class="invoices-header__actions">
 
+            {% if es_admin %}
             <button
                 type="button"
                 class="button button--secondary button--large"
@@ -59,6 +63,7 @@ Facturas | Mabri POS
             >
                 Proveedores
             </button>
+            {% endif %}
 
             <button
                 type="button"
@@ -273,9 +278,9 @@ Facturas | Mabri POS
                                 <td>
                                     Nº {{ factura.numero_factura }}
 
-                                    {% if factura.archivo_nombre %}
+                                    {% if factura.tiene_archivo %}
                                         <small class="file-label">
-                                            PDF adjunto
+                                            <a href="/facturas/{{ factura.id }}/archivo" target="_blank" rel="noopener">Ver documento</a>
                                         </small>
                                     {% endif %}
                                 </td>
@@ -340,6 +345,30 @@ Facturas | Mabri POS
                                         >
                                             Ver
                                         </button>
+
+                                        {% if factura.estado != "anulada" %}
+                                            <button
+                                                type="button"
+                                                class="table-action"
+                                                data-edit-invoice
+                                                data-id="{{ factura.id }}"
+                                            >
+                                                Corregir
+                                            </button>
+                                        {% endif %}
+
+                                        <form
+                                            method="post"
+                                            action="/facturas/{{ factura.id }}/archivo"
+                                            enctype="multipart/form-data"
+                                            class="table-action-form"
+                                            data-adjuntar
+                                        >
+                                            <label class="table-action">
+                                                {{ "Cambiar documento" if factura.tiene_archivo else "Adjuntar" }}
+                                                <input type="file" name="archivos" accept="{{ tipos_archivo }}" multiple class="solo-lectores" data-archivos>
+                                            </label>
+                                        </form>
 
                                         {% if factura.estado == "pendiente" %}
                                             <form
@@ -424,25 +453,28 @@ Facturas | Mabri POS
         <form
             method="post"
             action="/facturas/crear"
+            enctype="multipart/form-data"
             class="invoice-modal__dialog"
             id="invoice-create-form"
             data-max-cantidad="{{ limites.cantidad }}"
             data-max-costo-unitario="{{ limites.costo_unitario }}"
             data-max-total="{{ limites.total }}"
+            data-max-ajuste="{{ limites.ajuste }}"
+            data-max-archivo="{{ limites.archivo }}"
         >
 
             <div class="invoice-modal__header">
 
                 <div>
-                    <span class="modal-eyebrow">
+                    <span class="modal-eyebrow" id="invoice-form-eyebrow">
                         Nueva compra
                     </span>
 
-                    <h2>
+                    <h2 id="invoice-form-title">
                         Registrar factura
                     </h2>
 
-                    <p>
+                    <p id="invoice-form-help">
                         Cada línea que agregues genera su propio lote
                         FIFO de inventario, con el costo real de esta
                         factura.
@@ -486,6 +518,7 @@ Facturas | Mabri POS
                             {% endfor %}
                         </select>
 
+                        {% if es_admin %}
                         <button
                             type="button"
                             class="button button--secondary"
@@ -493,7 +526,11 @@ Facturas | Mabri POS
                         >
                             + Nuevo
                         </button>
+                        {% endif %}
                     </div>
+                    {% if not es_admin %}
+                        <small>¿No aparece? Pídele al administrador que lo registre.</small>
+                    {% endif %}
                 </div>
 
 
@@ -580,6 +617,68 @@ Facturas | Mabri POS
                     >
                 </div>
 
+
+                <div class="form-field">
+                    <label for="invoice-printed-total">
+                        Total impreso en la factura
+                    </label>
+
+                    <input
+                        id="invoice-printed-total"
+                        name="total_impreso"
+                        type="text"
+                        inputmode="numeric"
+                        autocomplete="off"
+                        placeholder="Solo si no calza con el total calculado"
+                    >
+                </div>
+
+
+                <div class="form-field" data-solo-corregir hidden>
+                    <label for="invoice-status">
+                        Estado
+                    </label>
+
+                    <select id="invoice-status" name="estado" disabled>
+                        <option value="pendiente">Pendiente</option>
+                        <option value="pagada">Pagada</option>
+                    </select>
+                </div>
+
+
+                {% if bodegas %}
+                <div class="form-field" data-solo-crear>
+                    <label for="invoice-warehouse">
+                        ¿Dónde queda la mercadería?
+                    </label>
+
+                    <select id="invoice-warehouse" name="bodega_id">
+                        <option value="">Sala de ventas</option>
+                        {% for bodega in bodegas %}
+                            <option value="{{ bodega.id }}">{{ bodega.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+
+
+                <div class="form-field form-field--wide" data-solo-crear>
+                    <label for="invoice-files">
+                        Documento: un PDF, o una o más fotos
+                    </label>
+
+                    <input
+                        id="invoice-files"
+                        name="archivos"
+                        type="file"
+                        accept="{{ tipos_archivo }}"
+                        multiple
+                        data-archivos
+                    >
+                </div>
+
+                <input type="hidden" id="invoice-last-change" name="ultimo_cambio" disabled>
+
             </div>
 
 
@@ -649,6 +748,11 @@ Facturas | Mabri POS
                 <div>
                     <span>IVA</span>
                     <strong id="preview-tax">$0</strong>
+                </div>
+
+                <div id="preview-adjust-box" hidden>
+                    <span>Flete, otros impuestos o redondeo</span>
+                    <strong id="preview-adjust">$0</strong>
                 </div>
 
                 <div>
@@ -741,6 +845,11 @@ Facturas | Mabri POS
                     <strong id="detail-tax">$0</strong>
                 </div>
 
+                <div id="detail-adjust-box" hidden>
+                    <span>Flete, otros impuestos o redondeo</span>
+                    <strong id="detail-adjust">$0</strong>
+                </div>
+
                 <div class="invoice-detail__total">
                     <span>Total</span>
                     <strong id="detail-total">$0</strong>
@@ -764,6 +873,11 @@ Facturas | Mabri POS
                 </table>
             </div>
 
+            <div class="invoice-detail-lines">
+                <h3>Historial</h3>
+                <ul id="detail-changes" class="invoice-changes"></ul>
+            </div>
+
 
             <div class="invoice-modal__footer">
                 <button
@@ -780,6 +894,7 @@ Facturas | Mabri POS
     </dialog>
 
 
+    {% if es_admin %}
     <!-- =====================================================
          MODAL PROVEEDORES
     ====================================================== -->
@@ -882,6 +997,7 @@ Facturas | Mabri POS
         </div>
 
     </dialog>
+    {% endif %}
 
 </section>
 

@@ -242,3 +242,64 @@ a.table-action {
     align-items: center;
     text-decoration: none;
 }
+
+/* Adjuntar documento: el <label> hace de botón, el input solo se oculta. */
+label.table-action {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    cursor: pointer;
+}
+
+label.table-action:focus-within {
+    outline: 2px solid #0f766e;
+    outline-offset: 2px;
+}
+
+.solo-lectores {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.invoice-changes {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 13px;
+}
+
+.invoice-changes small {
+    display: block;
+    color: #64748b;
+}
+
+.bodega-editar form {
+    display: grid;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.bodega-editar input {
+    min-height: 38px;
+    padding: 0 10px;
+    border: 1px solid #dbe2ea;
+    border-radius: 8px;
+    font: inherit;
+}
+
+.form-field[hidden],
+.invoice-total-preview > [hidden],
+.invoice-detail > [hidden] {
+    display: none;
+}
+
+/* Las acciones de una factura pasan a otra línea en vez de salirse. */
+#invoice-table-body .table-actions {
+    flex-wrap: wrap;
+    min-width: 210px;
+}

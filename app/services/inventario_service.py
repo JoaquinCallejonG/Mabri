@@ -6,6 +6,7 @@ from app.repositories.movimiento_inventario_repository import (
     MovimientoInventarioRepository,
 )
 from app.repositories.producto_repository import ProductoRepository
+from app.services.bodega_service import BodegaService
 from app.services.lote_service import LoteService
 
 
@@ -108,6 +109,7 @@ class InventarioService:
 
         MovimientoInventarioRepository.crear(db, movimiento)
         LoteService.ajustar_al_stock(db, producto_id, stock_nuevo)
+        BodegaService.ajustar_al_stock(db, producto_id, stock_nuevo, usuario_id)
 
         return producto, movimiento
 

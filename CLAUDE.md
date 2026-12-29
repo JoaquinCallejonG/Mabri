@@ -19,13 +19,15 @@ Usa Caja/Ventas (`app/services/venta_service.py`) como ejemplo a imitar.
 ## Reglas que no se rompen
 
 1. El stock solo cambia a través de `InventarioService`, y cada cambio deja un
-   movimiento. Productos define qué es un producto; Inventario, cuánto hay.
+   movimiento. Productos define qué es un producto; Inventario, cuánto hay;
+   Bodegas (`BodegaService`), dónde está.
 2. Si una operación toca varias tablas, es una sola transacción: todo o nada.
    Dentro de ella usa `_aplicar_movimiento()`, que no hace commit.
 3. Los totales se calculan en el servidor. Lo que envía el navegador no se cree.
 4. Nada con historia se borra: se desactiva o se anula.
-5. Toda ruta exige `UsuarioActual`, salvo login y `/health`. Compras, usuarios
-   y cambios de catálogo o stock exigen `SoloAdministrador`.
+5. Toda ruta exige `UsuarioActual`, salvo login y `/health`. Usuarios,
+   proveedores y cambios de catálogo o stock exigen `SoloAdministrador`. El cajero
+   sí ingresa, corrige y anula facturas, y mueve mercadería entre bodegas.
 6. El dinero son pesos enteros (`int`), nunca `float`.
 7. Las fechas con hora llevan zona horaria (`Base` ya lo aplica). "Hoy" y
    "ahora" salen de `app/core/fechas.py`, en hora de Chile.

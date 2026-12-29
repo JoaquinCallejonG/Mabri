@@ -86,8 +86,8 @@
 
                 <a
                     href="/inventario"
-                    class="app-nav-link {% if current_path.startswith('/inventario') %}app-nav-link--active{% endif %}"
-                    {% if current_path.startswith('/inventario') %}aria-current="page"{% endif %}
+                    class="app-nav-link {% if current_path.startswith(('/inventario', '/bodegas')) %}app-nav-link--active{% endif %}"
+                    {% if current_path.startswith(('/inventario', '/bodegas')) %}aria-current="page"{% endif %}
                 >
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <rect x="3" y="4" width="18" height="16" rx="2"></rect>
@@ -109,7 +109,6 @@
                     <span>Clientes</span>
                 </a>
 
-                {% if usuario and usuario.rol == "administrador" %}
                 <a
                     href="/facturas"
                     class="app-nav-link {% if current_path.startswith('/facturas') %}app-nav-link--active{% endif %}"
@@ -123,7 +122,8 @@
                     </svg>
                     <span>Facturas</span>
                 </a>
-                
+
+                {% if usuario and usuario.rol == "administrador" %}
                 <a
                     href="/proveedores"
                     class="app-nav-link {% if current_path.startswith('/proveedores') %}app-nav-link--active{% endif %}"

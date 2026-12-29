@@ -33,15 +33,15 @@
 | Productos sin stock | urgente | sí |
 | Productos con stock bajo | atención | sí |
 | Productos sin precio o bajo el costo de la última compra con IVA | urgente | no |
-| Facturas vencidas | urgente | no |
-| Facturas que vencen en 7 días | atención | no |
+| Facturas vencidas | urgente | sí |
+| Facturas que vencen en 7 días | atención | sí |
 | Proveedores por revisar | atención | no |
 
 ## Supuestos
 
-- SUPUESTO: el cajero vende, registra retiros, abre y cierra caja, anula ventas de
-  su turno y registra clientes. Ve productos e inventario sin cambiarlos, y no ve
-  costos. Lo demás es del administrador.
+- El cajero vende, registra retiros, abre y cierra caja, anula ventas de su turno y
+  registra clientes. Ve productos e inventario sin cambiarlos. Joaquín agregó el
+  29-12-2026 que también maneja facturas: ver `M-13-facturas-archivos-y-bodegas.md`.
 - SUPUESTO: de un cliente basta nombre, y opcionalmente RUT, teléfono, correo y notas.
 - SUPUESTO: se avisa de una factura 7 días antes de su vencimiento.
 

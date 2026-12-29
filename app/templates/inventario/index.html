@@ -51,6 +51,8 @@ Inventario | Mabri POS
         </div>
 
 
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <a href="/bodegas" class="button button--secondary button--large">Bodegas</a>
         {% if usuario.rol == "administrador" %}
         <button
             type="button"
@@ -61,6 +63,7 @@ Inventario | Mabri POS
             Registrar movimiento
         </button>
         {% endif %}
+        </div>
 
     </header>
 

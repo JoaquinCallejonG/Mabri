@@ -9,7 +9,7 @@ from app.services.venta_service import VentaService
 from tests.test_movimientos_y_cierre import vender
 
 
-@pytest.mark.parametrize("ruta", ["/facturas", "/proveedores", "/proveedores/1", "/usuarios"])
+@pytest.mark.parametrize("ruta", ["/proveedores", "/proveedores/1", "/usuarios"])
 def test_cajero_no_abre_pantallas_de_administrador(cliente_cajero, ruta):
     respuesta = cliente_cajero.get(ruta)
     assert respuesta.status_code == 303

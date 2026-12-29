@@ -31,13 +31,13 @@ class AvisosService:
 
     @staticmethod
     def listar(db: Session, es_administrador: bool) -> list[dict]:
-        avisos = AvisosService._de_caja(db) + AvisosService._de_stock(db)
+        avisos = (
+            AvisosService._de_caja(db)
+            + AvisosService._de_stock(db)
+            + AvisosService._de_facturas(db)
+        )
         if es_administrador:
-            avisos += (
-                AvisosService._de_precios(db)
-                + AvisosService._de_facturas(db)
-                + AvisosService._de_proveedores(db)
-            )
+            avisos += AvisosService._de_precios(db) + AvisosService._de_proveedores(db)
         return sorted(avisos, key=lambda aviso: aviso["nivel"] != "urgente")
 
     @staticmethod

@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+
+{% block title %}Bodegas | Mabri POS{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', path='css/facturas.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='css/facturas-extra.css') }}">
+{% endblock %}
+
+{% macro unidades(n) -%}{{ "{:,}".format(n).replace(",", ".") }}{%- endmacro %}
+
+{% block content %}
+{% set es_admin = usuario.rol == "administrador" %}
+<section class="invoices-page">
+
+    <header class="invoices-header">
+        <div>
+            <p class="invoices-eyebrow">Inventario</p>
+            <h1>Bodegas</h1>
+            <p>
+                Dónde está cada producto. Mover mercadería de lugar no cambia el
+                stock total: solo lo reparte entre las bodegas y la sala de ventas.
+            </p>
+        </div>
+        <div class="invoices-header__actions">
+            <a href="/inventario" class="button button--secondary button--large">Volver a Inventario</a>
+        </div>
+    </header>
+
+    {% if mensaje %}<div class="page-alert page-alert--success">{{ mensaje }}</div>{% endif %}
+    {% if error %}<div class="page-alert page-alert--error">{{ error }}</div>{% endif %}
+
+    <section class="invoice-stats">
+        <article class="invoice-stat">
+            <span>Bodegas activas</span>
+            <strong>{{ resumen.bodegas }}</strong>
+            <small>Lugares para guardar</small>
+        </article>
+        <article class="invoice-stat">
+            <span>Unidades en bodega</span>
+            <strong>{{ unidades(resumen.en_bodega) }}</strong>
+            <small>Suma de todas las bodegas</small>
+        </article>
+        <article class="invoice-stat invoice-stat--highlight">
+            <span>Unidades en sala de ventas</span>
+            <strong>{{ unidades(resumen.en_sala) }}</strong>
+            <small>Stock total menos lo guardado</small>
+        </article>
+    </section>
+
+    {% if activas %}
+    <section class="invoices-panel">
+        <div class="invoices-panel__heading">
+            <div>
+                <h2>Mover mercadería</h2>
+                <p>De la sala a una bodega, de una bodega a la sala, o entre bodegas.</p>
+            </div>
+        </div>
+        <form method="post" action="/bodegas/mover" class="providers-form" style="margin: 0 24px 24px;" data-validar>
+            <div class="form-field form-field--wide">
+                <label for="mover-producto">Producto <span>*</span></label>
+                <select id="mover-producto" name="producto_id" required>
+                    <option value="">Elige un producto</option>
+                    {% for producto in productos %}
+                        <option value="{{ producto.id }}">{{ producto.nombre }} ({{ producto.stock }} en total)</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-field">
+                <label for="mover-desde">Desde <span>*</span></label>
+                <select id="mover-desde" name="desde">
+                    <option value="">Sala de ventas</option>
+                    {% for bodega in activas %}<option value="{{ bodega.id }}">{{ bodega.nombre }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="form-field">
+                <label for="mover-hacia">Hacia <span>*</span></label>
+                <select id="mover-hacia" name="hacia">
+                    {% for bodega in activas %}<option value="{{ bodega.id }}">{{ bodega.nombre }}</option>{% endfor %}
+                    <option value="">Sala de ventas</option>
+                </select>
+            </div>
+            <div class="form-field">
+                <label for="mover-cantidad">Cantidad <span>*</span></label>
+                <input id="mover-cantidad" name="cantidad" type="number" min="1" step="1" required>
+            </div>
+            <div class="form-field">
+                <label for="mover-nota">Nota</label>
+                <input id="mover-nota" name="nota" type="text" maxlength="200">
+            </div>
+            <div class="form-field form-field--wide">
+                <button type="submit" class="button button--primary">Mover</button>
+            </div>
+        </form>
+    </section>
+    {% endif %}
+
+    <section class="invoices-panel">
+        <div class="invoices-panel__heading">
+            <div>
+                <h2>Dónde está cada producto</h2>
+                <p>Cada fila suma el stock total del producto.</p>
+            </div>
+        </div>
+        {% set columnas = bodegas | selectattr("unidades") | list %}
+        {% if filas %}
+            <div class="invoices-table-wrapper">
+                <table class="invoices-table">
+                    <thead>
+                        <tr>
+                            <th>Producto</th>
+                            <th>Sala de ventas</th>
+                            {% for bodega in columnas %}<th>{{ bodega.datos.nombre }}</th>{% endfor %}
+                            <th>Stock total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for fila in filas %}
+                            <tr>
+                                <td><strong>{{ fila.nombre }}</strong></td>
+                                <td>{{ unidades(fila.sala) }}</td>
+                                {% for bodega in columnas %}
+                                    <td>{{ unidades(fila.lugares.get(bodega.datos.id, 0)) }}</td>
+                                {% endfor %}
+                                <td><strong>{{ unidades(fila.total) }}</strong></td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="invoices-empty"><h3>No hay productos con stock</h3></div>
+        {% endif %}
+    </section>
+
+    <section class="invoices-panel">
+        <div class="invoices-panel__heading">
+            <div>
+                <h2>Bodegas</h2>
+                <p>Una bodega con mercadería no se puede desactivar.</p>
+            </div>
+        </div>
+
+        {% if es_admin %}
+        <form method="post" action="/bodegas/guardar" class="providers-form" style="margin: 0 24px 24px;" data-validar>
+            <div class="form-field">
+                <label for="bodega-nombre">Nombre <span>*</span></label>
+                <input id="bodega-nombre" name="nombre" type="text" maxlength="150" required>
+            </div>
+            <div class="form-field">
+                <label for="bodega-ubicacion">Ubicación</label>
+                <input id="bodega-ubicacion" name="ubicacion" type="text" maxlength="250">
+            </div>
+            <div class="form-field form-field--wide">
+                <label for="bodega-descripcion">Descripción</label>
+                <input id="bodega-descripcion" name="descripcion" type="text">
+            </div>
+            <div class="form-field form-field--wide">
+                <button type="submit" class="button button--primary">+ Agregar bodega</button>
+            </div>
+        </form>
+        {% endif %}
+
+        {% if bodegas %}
+            <div class="invoices-table-wrapper">
+                <table class="invoices-table">
+                    <thead><tr><th>Bodega</th><th>Ubicación</th><th>Unidades</th><th>Estado</th>{% if es_admin %}<th>Acciones</th>{% endif %}</tr></thead>
+                    <tbody>
+                        {% for bodega in bodegas %}
+                            {% set datos = bodega.datos %}
+                            {% set activa = datos.estado == "activo" %}
+                            <tr>
+                                <td><strong>{{ datos.nombre }}</strong><small>{{ datos.descripcion or "" }}</small></td>
+                                <td>{{ datos.ubicacion or "—" }}</td>
+                                <td>{{ unidades(bodega.unidades) }}</td>
+                                <td>{{ "Activa" if activa else "Desactivada" }}</td>
+                                {% if es_admin %}
+                                <td>
+                                    <div class="table-actions">
+                                        <details class="bodega-editar">
+                                            <summary class="table-action">Editar</summary>
+                                            <form method="post" action="/bodegas/guardar" data-validar>
+                                                <input type="hidden" name="bodega_id" value="{{ datos.id }}">
+                                                <input name="nombre" value="{{ datos.nombre }}" maxlength="150" aria-label="Nombre" data-nombre="Nombre" required>
+                                                <input name="ubicacion" value="{{ datos.ubicacion or '' }}" maxlength="250" aria-label="Ubicación" placeholder="Ubicación">
+                                                <input name="descripcion" value="{{ datos.descripcion or '' }}" aria-label="Descripción" placeholder="Descripción">
+                                                <button type="submit" class="table-action">Guardar</button>
+                                            </form>
+                                        </details>
+                                        <form method="post" action="/bodegas/{{ datos.id }}/estado" class="table-action-form">
+                                            <input type="hidden" name="activa" value="{{ 'false' if activa else 'true' }}">
+                                            <button type="submit" class="table-action {% if activa %}table-action--danger{% endif %}">
+                                                {{ "Desactivar" if activa else "Reactivar" }}
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                                {% endif %}
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="invoices-empty">
+                <h3>Aún no hay bodegas</h3>
+                <p>Todo el stock se considera en la sala de ventas.</p>
+            </div>
+        {% endif %}
+    </section>
+
+    {% if movimientos %}
+    <section class="invoices-panel">
+        <div class="invoices-panel__heading">
+            <div>
+                <h2>Movimientos de bodega</h2>
+                <p>Los últimos 50.</p>
+            </div>
+        </div>
+        <div class="invoices-table-wrapper">
+            <table class="invoices-table">
+                <thead><tr><th>Fecha</th><th>Producto</th><th>Bodega</th><th>Tipo</th><th>Cantidad</th><th>Detalle</th></tr></thead>
+                <tbody>
+                    {% for m in movimientos %}
+                        <tr>
+                            <td>{{ m.fecha }}</td>
+                            <td><strong>{{ m.producto }}</strong></td>
+                            <td>{{ m.bodega }}</td>
+                            <td>{{ m.tipo | capitalize }}</td>
+                            <td>{{ unidades(m.cantidad) }}</td>
+                            <td>{{ m.descripcion }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% endif %}
+
+</section>
+{% endblock %}

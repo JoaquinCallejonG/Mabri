@@ -78,7 +78,7 @@ def test_anular_compra_devuelve_el_stock_una_sola_vez(
     with pytest.raises(ValueError, match="ya está anulada"):
         FacturaService.anular_factura(db, factura.id, usuario.id)
     with pytest.raises(ValueError, match="anulada"):
-        FacturaService.marcar_pagada(db, factura.id)
+        FacturaService.marcar_pagada(db, factura.id, usuario.id)
 
 
 def test_no_se_anula_una_compra_ya_vendida(
