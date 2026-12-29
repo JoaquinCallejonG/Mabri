@@ -1,6 +1,6 @@
 # M-05, M-08, M-09, M-10 y M-14 — Caja y Ventas
 
-**Estado:** pedida por Joaquín el 29-12-2026 / en revisión
+**Estado:** pedida por Joaquín el 29-12-2026 / en revisión (PR 1)
 
 ## Lo que pidió Joaquín
 
@@ -23,6 +23,8 @@
 - Una merma o ajuste hacia abajo también gasta los lotes más antiguos.
 - Una factura no se anula si ya salió parte de su mercadería.
 - Ventas, retiros y cierre pasan de a uno. La base impide dos cajas abiertas.
+- Al anular una venta de un turno cerrado, el dinero sale de la caja abierta
+  ahora y el cierre anterior no cambia (confirmado por Joaquín, 29-12-2026).
 - No hay fiado: toda venta lleva su medio de pago.
 
 ## Avisos
@@ -32,8 +34,6 @@ app. No volver a usarlos: `Avisos.mostrar()` y `Avisos.confirmar()`.
 
 ## Supuestos
 
-- SUPUESTO: al anular una venta de un turno cerrado, el dinero sale de la caja
-  abierta ahora y el cierre anterior no cambia.
 - SUPUESTO: el stock que no vino de una factura se considera el más antiguo y
   cuesta lo que dice el producto.
 - SUPUESTO: motivos de retiro: pago a proveedor, gasto del local, retiro del
