@@ -43,6 +43,10 @@ class VentaRepository:
         return db.scalar(select(Venta).where(Venta.numero_boleta == numero_boleta))
 
     @staticmethod
+    def obtener_por_clave(db: Session, clave_cobro: str) -> Venta | None:
+        return db.scalar(select(Venta).where(Venta.clave_cobro == clave_cobro))
+
+    @staticmethod
     def listar_lineas(
         db: Session, venta_ids: list[int]
     ) -> list[tuple[VentaDetalle, str]]:

@@ -1,3 +1,5 @@
+import re
+
 from sqlalchemy.orm import Session
 
 from app.core.fechas import hoy
@@ -11,7 +13,7 @@ from app.repositories.caja_repository import (
 from app.repositories.cliente_repository import ClienteRepository
 from app.repositories.producto_repository import ProductoRepository
 from app.repositories.venta_repository import VentaRepository
-from app.services.caja_service import CajaService, validar_tope
+from app.services.caja_service import CajaService, pesos, validar_tope
 from app.services.inventario_service import InventarioService
 from app.services.lote_service import LoteService
 
@@ -29,10 +31,29 @@ class VentaService:
         descuento: int = 0,
         monto_recibido: int | None = None,
         cliente_id: int | None = None,
+        total_mostrado: int | None = None,
+        clave_cobro: str | None = None,
     ) -> Venta:
+        """
+        `total_mostrado` es lo que vio el cajero: no se usa para cobrar, solo
+        para no guardar otro monto sin avisar. `clave_cobro` identifica el
+        cobro: si llega repetido, devuelve la venta que ya se guardó.
+        """
+        if clave_cobro is not None and not re.fullmatch(r"[0-9a-f]{32}", clave_cobro):
+            raise ValueError("El cobro llegó con un formato inválido.")
+
         # 1. Validar caja abierta. Queda reservada hasta el commit, para que
         #    nadie cierre el turno a mitad de la venta.
         sesion = CajaSesionRepository.obtener_abierta(db, bloquear=True)
+
+        # Con la caja reservada, el mismo cobro enviado dos veces a la vez
+        # también pasa de a uno.
+        if clave_cobro and (
+            repetida := VentaRepository.obtener_por_clave(db, clave_cobro)
+        ):
+            db.rollback()  # suelta la caja
+            return repetida
+
         if sesion is None:
             raise ValueError("No hay una caja abierta. Abre caja antes de vender.")
 
@@ -47,7 +68,7 @@ class VentaService:
                 raise ValueError("El cliente elegido no existe o está desactivado.")
 
         # 3. Validar carrito
-        if not items:
+        if not isinstance(items, list) or not items:
             raise ValueError("El carrito está vacío.")
 
         if descuento < 0:
@@ -63,7 +84,9 @@ class VentaService:
             try:
                 producto_id = int(item["producto_id"])
                 cantidad = int(item["cantidad"])
-            except (KeyError, TypeError, ValueError):
+                if cantidad != item["cantidad"]:  # 1.9 no se guarda como 1
+                    raise ValueError
+            except (KeyError, TypeError, ValueError, OverflowError):
                 raise ValueError("Carrito con formato inválido.")
 
             if cantidad <= 0:
@@ -80,6 +103,12 @@ class VentaService:
 
             if producto is None or not producto.activo:
                 raise ValueError(f"El producto #{producto_id} no existe o está inactivo.")
+
+            if producto.precio <= 0:
+                raise ValueError(
+                    f"{producto.nombre} no tiene precio. Un administrador debe "
+                    "ponérselo en Productos antes de venderlo."
+                )
 
             if producto.stock < cantidad:
                 raise ValueError(
@@ -99,6 +128,13 @@ class VentaService:
             raise ValueError("El descuento no puede ser mayor que el subtotal.")
 
         validar_tope(total)
+
+        if total_mostrado is not None and total_mostrado != total:
+            raise ValueError(
+                f"El total cambió de {pesos(total_mostrado)} a {pesos(total)} porque "
+                "se modificó un precio. No se cobró nada: revisa el carrito y "
+                "cobra de nuevo."
+            )
 
         # 5. Validar pago en efectivo
         if metodo_pago == "efectivo":
@@ -125,6 +161,7 @@ class VentaService:
             metodo_pago=metodo_pago,
             monto_recibido=monto_recibido,
             estado="completada",
+            clave_cobro=clave_cobro,
         )
         VentaRepository.crear_encabezado(db, venta)
 

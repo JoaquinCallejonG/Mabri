@@ -1,7 +1,7 @@
 document.addEventListener("DOMContentLoaded", () => {
 
     // =====================================================
-    // ESTADO DEL CARRITO (en memoria, se reinicia al recargar)
+    // ESTADO DEL CARRITO (se guarda en la pestaña: ver VENTA EN CURSO)
     // =====================================================
 
     const carrito = new Map(); // producto_id -> { producto, cantidad }
@@ -10,6 +10,10 @@ document.addEventListener("DOMContentLoaded", () => {
     // barras). Lo usan los atajos de teclado +/- para saber a qué
     // línea aplicar el cambio sin tener que enfocar la fila.
     let ultimoProductoAgregadoId = null;
+
+    const VENTA_EN_CURSO = "mabri.venta";
+    let claveCobro = nuevaClave();
+    let recuperando = true; // hasta saber si quedó una venta a medias
 
     const catalogoProductos = new Map();
 
@@ -47,8 +51,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const saleForm = document.querySelector("#formulario-venta");
     const hiddenProductosJson = document.querySelector("#productos_json");
-    const hiddenSubtotal = document.querySelector("#subtotal_input");
-    const hiddenDescuento = document.querySelector("#descuento_input");
+    const hiddenClave = document.querySelector("#clave_cobro");
     const hiddenTotal = document.querySelector("#total_input");
 
     const paymentRadios = document.querySelectorAll(
@@ -272,7 +275,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             fila.innerHTML = `
                 <div class="cart-item__info">
-                    <strong>${producto.nombre}</strong>
+                    <strong data-item-name></strong>
                     <span>${formatearMonto(producto.precio)} c/u</span>
                 </div>
                 <div class="quantity-control">
@@ -284,6 +287,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 <button type="button" data-remove-item="${producto.id}" aria-label="Quitar">×</button>
             `;
 
+            fila.querySelector("[data-item-name]").textContent = producto.nombre;
             cartContainer.appendChild(fila);
         });
 
@@ -313,6 +317,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         actualizarVuelto();
+        guardarVenta();
     }
 
     // Vuelto en vivo. En rojo si lo recibido todavía no alcanza.
@@ -414,13 +419,98 @@ document.addEventListener("DOMContentLoaded", () => {
             if (hiddenProductosJson) {
                 hiddenProductosJson.value = JSON.stringify(items);
             }
-            if (hiddenSubtotal) hiddenSubtotal.value = totales.subtotal;
-            if (hiddenDescuento && !hiddenDescuento.value) {
-                hiddenDescuento.value = 0;
-            }
             if (hiddenTotal) hiddenTotal.value = totales.total;
+            hiddenClave.value = claveCobro;
+            guardarVenta(true);
         });
     }
+
+
+    // =====================================================
+    // VENTA EN CURSO: sobrevive a un rechazo, a una sesión vencida
+    // y a un corte de internet
+    // =====================================================
+    //
+    // Cada cobro lleva una clave. Si se corta la conexión, la pantalla
+    // pregunta al servidor si ese cobro quedó guardado; y si se envía de
+    // nuevo con la misma clave, el servidor no lo guarda dos veces.
+
+    function nuevaClave() {
+        // randomUUID() solo existe con HTTPS; esto funciona siempre.
+        return Array.from(crypto.getRandomValues(new Uint8Array(16)),
+            (n) => n.toString(16).padStart(2, "0")).join("");
+    }
+
+    function guardarVenta(enviada = false) {
+        if (!saleForm || recuperando) return;
+        if (carrito.size === 0) {
+            sessionStorage.removeItem(VENTA_EN_CURSO);
+            return;
+        }
+        sessionStorage.setItem(VENTA_EN_CURSO, JSON.stringify({
+            turno: saleForm.dataset.turno,
+            clave: claveCobro,
+            enviada,
+            items: Array.from(carrito.values(), ({ producto, cantidad }) => [producto.id, cantidad]),
+            metodo: document.querySelector("input[name='metodo_pago']:checked")?.value,
+            recibido: montoRecibidoInput?.value,
+            cliente: document.querySelector("#cliente_id")?.value,
+        }));
+    }
+
+    function reponerCarrito(venta) {
+        const cambios = [];
+        venta.items.forEach(([id, cantidad]) => {
+            const producto = catalogoProductos.get(String(id));
+            const queda = Math.min(cantidad, Math.max(producto?.stock ?? 0, 0));
+            if (queda > 0) carrito.set(producto.id, { producto, cantidad: queda });
+            if (queda < cantidad) {
+                cambios.push(producto ? `de ${producto.nombre} quedan ${queda}` : "un producto ya no está a la venta");
+            }
+        });
+
+        const metodo = [...paymentRadios].find((radio) => radio.value === venta.metodo);
+        if (metodo) {
+            metodo.checked = true;
+            metodo.dispatchEvent(new Event("change"));
+        }
+        if (montoRecibidoInput) montoRecibidoInput.value = venta.recibido || "";
+        const cliente = document.querySelector("#cliente_id");
+        if (cliente && venta.cliente) cliente.value = venta.cliente;
+
+        if (cambios.length) Avisos.mostrar(`Ajusté el carrito: ${cambios.join(", ")}.`);
+    }
+
+    async function recuperarVenta() {
+        const url = new URL(location.href);
+        const cobrada = url.searchParams.get("cobro");
+        url.searchParams.delete("cobro");
+        history.replaceState(null, "", url);
+
+        const venta = JSON.parse(sessionStorage.getItem(VENTA_EN_CURSO) || "null");
+        if (!venta || venta.clave === cobrada) return;
+
+        if (venta.enviada) {
+            const respuesta = await fetch(`/caja/cobros/${venta.clave}`, {
+                headers: { Accept: "application/json" },
+            }).catch(() => null);
+            const cobro = respuesta?.ok ? await respuesta.json() : null;
+            if (cobro?.registrada) {
+                Avisos.mostrar(`El cobro anterior sí quedó guardado. ${cobro.mensaje}`, "exito");
+                return;
+            }
+        }
+
+        // Otro turno u otra persona empieza con el carrito vacío.
+        if (venta.turno !== saleForm.dataset.turno) return;
+        claveCobro = venta.clave;
+        reponerCarrito(venta);
+    }
+
+    // Al volver atrás, el navegador puede mostrar la página como quedó al cobrar.
+    window.addEventListener("pageshow", (evento) => {
+        if (evento.persisted) location.reload();
+    });
 
 
     // =====================================================
@@ -668,7 +758,11 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
 
-    // Primer render (por si el carrito llegara con datos precargados
-    // en el futuro).
-    renderizarCarrito();
+    // Primer render, con la venta que haya quedado a medias.
+    if (saleForm) {
+        recuperarVenta().finally(() => {
+            recuperando = false;
+            renderizarCarrito();
+        });
+    }
 });

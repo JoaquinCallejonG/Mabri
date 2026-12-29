@@ -124,6 +124,9 @@ class InventarioService:
     ) -> MovimientoInventario:
         """Uso manual (pantalla de Inventario): confirma su propia transacción."""
 
+        if tipo != "ajuste" and cantidad == 0:
+            raise ValueError("Escribe cuántas unidades entran o salen.")
+
         producto, movimiento = InventarioService._aplicar_movimiento(
             db, producto_id, tipo, cantidad, usuario_id, motivo
         )

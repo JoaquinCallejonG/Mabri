@@ -7,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import get_settings
+from app.core.errores import registrar_errores
 from app.routes import (
     auth,
     dashboard,
@@ -56,6 +57,8 @@ app.add_middleware(
     same_site="lax",
     https_only=settings.is_production,
 )
+
+registrar_errores(app)
 
 app.mount(
     "/static",
