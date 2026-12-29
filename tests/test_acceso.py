@@ -5,7 +5,7 @@ import pytest
 from tests.conftest import CLAVE
 
 
-@pytest.mark.parametrize("ruta", ["/caja", "/inventario"])
+@pytest.mark.parametrize("ruta", ["/caja", "/inventario", "/facturas", "/proveedores"])
 def test_pantalla_exige_sesion(cliente, ruta):
     respuesta = cliente.get(ruta)
     assert respuesta.status_code == 303
@@ -31,7 +31,14 @@ def test_eliminar_producto_exige_sesion(db, cliente, crear_producto):
 
 
 @pytest.mark.parametrize(
-    "ruta", ["/dashboard", "/productos", "/facturas", "/inventario", "/caja"]
+    "ruta", [
+        "/dashboard",
+        "/productos",
+        "/facturas",
+        "/proveedores",
+        "/inventario",
+        "/caja",
+    ],
 )
 def test_pantallas_cargan_con_sesion(
     cliente_autenticado, crear_producto, ruta
