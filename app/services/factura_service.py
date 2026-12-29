@@ -1,5 +1,7 @@
+import re
 from datetime import date
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.factura import FacturaCompra, FacturaDetalle
@@ -7,6 +9,24 @@ from app.repositories.factura_repository import FacturaRepository
 from app.repositories.producto_repository import ProductoRepository
 from app.repositories.proveedor_repository import ProveedorRepository
 from app.services.inventario_service import InventarioService
+
+# Topes contra errores de tecleo. La pantalla los lee desde aquí.
+MAX_CANTIDAD = 10_000
+MAX_COSTO_UNITARIO = 1_000_000
+MAX_TOTAL = 100_000_000
+
+INDICE_FACTURA_UNICA = "uq_facturas_compra_proveedor_numero_vigente"
+
+
+def _miles(numero: int) -> str:
+    return f"{numero:,}".replace(",", ".")
+
+
+def _entero(valor) -> int:
+    """Convierte sin truncar: 2.5 se rechaza, no se guarda como 2."""
+    if isinstance(valor, bool) or (isinstance(valor, float) and not valor.is_integer()):
+        raise ValueError
+    return int(valor)
 
 
 class FacturaService:
@@ -30,6 +50,37 @@ class FacturaService:
     """
 
     @staticmethod
+    def normalizar_numero(numero_factura: str) -> str:
+        """Deja solo el número: " 00.100 " y "100" son la misma factura."""
+        numero = re.sub(r"[\s.]", "", numero_factura or "").lstrip("0")
+        if not re.fullmatch(r"[0-9]{1,10}", numero):
+            raise ValueError(
+                "El número de factura debe tener solo números, hasta 10 cifras."
+            )
+        return numero
+
+    @staticmethod
+    def buscar_duplicada(
+        db: Session, proveedor_id: int, numero_factura: str
+    ) -> FacturaCompra | None:
+        return FacturaRepository.buscar_vigente(
+            db, proveedor_id, FacturaService.normalizar_numero(numero_factura)
+        )
+
+    @staticmethod
+    def mensaje_duplicada(factura: FacturaCompra) -> str:
+        return (
+            f"Ya ingresaste la factura Nº{factura.numero_factura} de este proveedor: "
+            f"emitida el {factura.fecha_emision:%d-%m-%Y}, "
+            f"por ${_miles(factura.monto_total)}, {factura.estado}. "
+            "Si la primera quedó mal, anúlala y vuelve a ingresarla."
+        )
+
+    @staticmethod
+    def obtener_resumen(db: Session) -> dict:
+        return FacturaRepository.obtener_resumen(db)
+
+    @staticmethod
     def crear_factura(
         db: Session,
         proveedor_id: int,
@@ -45,27 +96,44 @@ class FacturaService:
         if proveedor is None:
             raise ValueError("Proveedor no encontrado.")
 
+        numero_factura = FacturaService.normalizar_numero(numero_factura)
+        duplicada = FacturaRepository.buscar_vigente(db, proveedor_id, numero_factura)
+        if duplicada is not None:
+            raise ValueError(FacturaService.mensaje_duplicada(duplicada))
+
         if not detalles:
             raise ValueError("La factura debe tener al menos una línea de producto.")
 
-        if porcentaje_iva < 0:
-            raise ValueError("El porcentaje de IVA no puede ser negativo.")
+        if not 0 <= porcentaje_iva <= 100:
+            raise ValueError("El porcentaje de IVA debe estar entre 0 y 100.")
 
         lineas: list[dict] = []
         monto_neto = 0
 
         for linea in detalles:
             try:
-                producto_id = int(linea["producto_id"])
-                cantidad = int(linea["cantidad"])
-                costo_unitario = int(linea["costo_unitario"])
-            except (KeyError, TypeError, ValueError):
-                raise ValueError("Línea de factura con formato inválido.")
+                producto_id = _entero(linea["producto_id"])
+                cantidad = _entero(linea["cantidad"])
+                costo_unitario = _entero(linea["costo_unitario"])
+            except (KeyError, TypeError, ValueError, OverflowError):
+                raise ValueError(
+                    "Las cantidades y los costos deben ser números enteros."
+                )
 
             if cantidad <= 0:
                 raise ValueError("La cantidad de cada línea debe ser mayor a cero.")
             if costo_unitario < 0:
                 raise ValueError("El costo unitario no puede ser negativo.")
+            if cantidad > MAX_CANTIDAD:
+                raise ValueError(
+                    f"Cada línea admite hasta {_miles(MAX_CANTIDAD)} unidades. "
+                    "Revisa la cantidad."
+                )
+            if costo_unitario > MAX_COSTO_UNITARIO:
+                raise ValueError(
+                    f"El costo unitario admite hasta ${_miles(MAX_COSTO_UNITARIO)}. "
+                    "Revisa el costo."
+                )
 
             producto = ProductoRepository.obtener_por_id(db, producto_id)
             if producto is None:
@@ -86,6 +154,12 @@ class FacturaService:
         iva = round(monto_neto * (porcentaje_iva / 100))
         monto_total = monto_neto + iva
 
+        if monto_total > MAX_TOTAL:
+            raise ValueError(
+                f"El total de la factura supera ${_miles(MAX_TOTAL)}. "
+                "Revisa cantidades y costos."
+            )
+
         factura = FacturaCompra(
             proveedor_id=proveedor_id,
             numero_factura=numero_factura,
@@ -98,7 +172,17 @@ class FacturaService:
             estado="pendiente",
         )
 
-        FacturaRepository.crear_encabezado(db, factura)
+        # Si dos personas guardan la misma factura a la vez, ambas pasan la
+        # consulta de arriba: quien decide es el índice único de la base.
+        try:
+            FacturaRepository.crear_encabezado(db, factura)
+        except IntegrityError as error:
+            db.rollback()
+            if INDICE_FACTURA_UNICA not in str(error.orig):
+                raise
+            raise ValueError(
+                f"La factura Nº{numero_factura} de este proveedor ya está ingresada."
+            ) from error
 
         for linea in lineas:
             detalle = FacturaDetalle(

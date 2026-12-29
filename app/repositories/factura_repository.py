@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.factura import FacturaCompra, FacturaDetalle
@@ -34,6 +34,47 @@ class FacturaRepository:
     @staticmethod
     def obtener_por_id(db: Session, factura_id: int) -> FacturaCompra | None:
         return db.get(FacturaCompra, factura_id)
+
+    @staticmethod
+    def buscar_vigente(
+        db: Session, proveedor_id: int, numero_factura: str
+    ) -> FacturaCompra | None:
+        """
+        Factura no anulada de ese proveedor con ese número (ya
+        normalizado). Misma expresión que el índice único.
+        """
+        sentencia = select(FacturaCompra).where(
+            FacturaCompra.proveedor_id == proveedor_id,
+            func.ltrim(func.translate(FacturaCompra.numero_factura, ". ", ""), "0") == numero_factura,
+            FacturaCompra.estado != "anulada",
+        )
+        return db.scalar(sentencia)
+
+    @staticmethod
+    def obtener_resumen(db: Session) -> dict:
+        """Cuenta todas las facturas, pero suma solo las no anuladas."""
+        vigente = FacturaCompra.estado != "anulada"
+
+        def sumar(columna):
+            return func.coalesce(func.sum(columna).filter(vigente), 0)
+
+        fila = db.execute(
+            select(
+                func.count(FacturaCompra.id),
+                sumar(FacturaCompra.monto_neto),
+                sumar(FacturaCompra.iva),
+                sumar(FacturaCompra.monto_total),
+                func.count(FacturaCompra.id).filter(FacturaCompra.estado == "pendiente"),
+            )
+        ).one()
+        claves = (
+            "cantidad_facturas",
+            "total_neto",
+            "total_iva",
+            "total_facturado",
+            "pendientes",
+        )
+        return dict(zip(claves, map(int, fila)))
 
     @staticmethod
     def listar_detalles(db: Session, factura_id: int) -> list[FacturaDetalle]:

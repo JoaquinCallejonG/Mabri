@@ -931,3 +931,26 @@ a {
     .app-brand__text small { display: none; }
     .app-user__avatar { display: none; }
 }
+
+/* Aviso dentro de un formulario. Sirve para cualquier módulo:
+   <p class="aviso aviso--advertencia" role="alert" hidden></p> */
+
+.aviso {
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.45;
+}
+
+.aviso[hidden] {
+    display: none;
+}
+
+.aviso--advertencia {
+    color: #92400e;
+    border-color: #fcd34d;
+    background: #fffbeb;
+}

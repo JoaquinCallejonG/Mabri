@@ -1,13 +1,19 @@
 import json
 import logging
 from datetime import datetime
+from urllib.parse import quote
 
 from fastapi import APIRouter, Form, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from app.core.dependencies import DatabaseSession, UsuarioActual
 from app.repositories.proveedor_repository import ProveedorRepository
-from app.services.factura_service import FacturaService
+from app.services.factura_service import (
+    MAX_CANTIDAD,
+    MAX_COSTO_UNITARIO,
+    MAX_TOTAL,
+    FacturaService,
+)
 from app.services.producto_service import ProductoService
 from app.templates_config import templates
 
@@ -79,13 +85,7 @@ def mostrar_facturas(
     productos_orm = ProductoService.listar_activos(db)
     productos = [_construir_producto_dict(p) for p in productos_orm]
 
-    resumen = {
-        "cantidad_facturas": len(facturas),
-        "total_neto": sum(f["monto_neto"] for f in facturas),
-        "total_iva": sum(f["iva"] for f in facturas),
-        "total_facturado": sum(f["monto_total"] for f in facturas),
-        "pendientes": sum(1 for f in facturas if f["estado"] == "pendiente"),
-    }
+    resumen = FacturaService.obtener_resumen(db)
 
     return templates.TemplateResponse(
         request=request,
@@ -94,12 +94,35 @@ def mostrar_facturas(
             "usuario": {"nombre": usuario_actual.nombre},
             "facturas": facturas,
             "resumen": resumen,
+            "limites": {
+                "cantidad": MAX_CANTIDAD,
+                "costo_unitario": MAX_COSTO_UNITARIO,
+                "total": MAX_TOTAL,
+            },
             "proveedores": proveedores_orm,
             "productos_json": json.dumps(productos),
             "mensaje": request.query_params.get("mensaje"),
             "error": request.query_params.get("error"),
         },
     )
+
+
+@router.get("/duplicada")
+def consultar_duplicada(
+    db: DatabaseSession,
+    usuario_actual: UsuarioActual,
+    proveedor_id: int,
+    numero_factura: str,
+):
+    """Aviso mientras se llena el formulario. Quien impide es crear_factura."""
+    try:
+        factura = FacturaService.buscar_duplicada(db, proveedor_id, numero_factura)
+    except ValueError:
+        factura = None
+
+    if factura is None:
+        return {"duplicada": False}
+    return {"duplicada": True, "mensaje": FacturaService.mensaje_duplicada(factura)}
 
 
 @router.get("/{factura_id}/detalle")
@@ -176,7 +199,7 @@ def crear_factura(
     except (ValueError, json.JSONDecodeError, TypeError) as error:
         logger.warning("No se pudo registrar la factura: %s", error)
         return RedirectResponse(
-            url=f"/facturas?error=No se pudo registrar la factura: {error}",
+            url="/facturas?error=" + quote(f"No se pudo registrar la factura: {error}"),
             status_code=status.HTTP_303_SEE_OTHER,
         )
 

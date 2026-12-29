@@ -120,7 +120,7 @@ Facturas | Mabri POS
             </strong>
 
             <small>
-                Total antes de IVA
+                Antes de IVA, sin anuladas
             </small>
         </article>
 
@@ -135,7 +135,7 @@ Facturas | Mabri POS
             </strong>
 
             <small>
-                Impuesto acumulado
+                Impuesto, sin anuladas
             </small>
         </article>
 
@@ -150,7 +150,7 @@ Facturas | Mabri POS
             </strong>
 
             <small>
-                Neto más IVA
+                Neto más IVA, sin anuladas
             </small>
         </article>
 
@@ -426,6 +426,9 @@ Facturas | Mabri POS
             action="/facturas/crear"
             class="invoice-modal__dialog"
             id="invoice-create-form"
+            data-max-cantidad="{{ limites.cantidad }}"
+            data-max-costo-unitario="{{ limites.costo_unitario }}"
+            data-max-total="{{ limites.total }}"
         >
 
             <div class="invoice-modal__header">
@@ -503,9 +506,20 @@ Facturas | Mabri POS
                         id="invoice-number"
                         name="numero_factura"
                         type="text"
+                        inputmode="numeric"
+                        autocomplete="off"
+                        aria-describedby="invoice-duplicate-warning"
                         required
                     >
                 </div>
+
+
+                <p
+                    id="invoice-duplicate-warning"
+                    class="aviso aviso--advertencia form-field--wide"
+                    role="alert"
+                    hidden
+                ></p>
 
 
                 <div class="form-field">
@@ -559,6 +573,8 @@ Facturas | Mabri POS
                         id="invoice-tax-rate"
                         name="porcentaje_iva"
                         type="number"
+                        min="0"
+                        max="100"
                         step="0.1"
                         value="19"
                     >
@@ -610,6 +626,13 @@ Facturas | Mabri POS
                         Todavía no agregas ningún producto.
                     </p>
                 </div>
+
+                <p
+                    id="invoice-lines-warning"
+                    class="aviso aviso--advertencia"
+                    role="alert"
+                    hidden
+                ></p>
 
                 <input type="hidden" id="lineas_json" name="lineas_json" value="[]">
 

@@ -32,6 +32,18 @@ document.addEventListener("DOMContentLoaded", () => {
     const lineasJsonInput = document.getElementById("lineas_json");
     const submitButton = document.getElementById("invoice-submit-button");
 
+    const providerSelect = document.getElementById("invoice-provider");
+    const numberInput = document.getElementById("invoice-number");
+    const duplicateWarning = document.getElementById("invoice-duplicate-warning");
+    const linesWarning = document.getElementById("invoice-lines-warning");
+
+    // Los topes los define FacturaService; aquí solo se avisa antes.
+    const limites = {
+        cantidad: Number(createForm?.dataset.maxCantidad),
+        costo_unitario: Number(createForm?.dataset.maxCostoUnitario),
+        total: Number(createForm?.dataset.maxTotal),
+    };
+
     // =====================================================
     // CATÁLOGO DE PRODUCTOS (para buscar líneas de la factura)
     // =====================================================
@@ -46,6 +58,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Estado en memoria de las líneas de la factura que se está
     // armando. Cada línea = { producto_id, nombre, cantidad, costo_unitario }.
+    // cantidad y costo_unitario guardan lo tecleado; se leen con leerEntero().
     let lineas = [];
 
     const formatMoney = (amount) => {
@@ -156,6 +169,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function resetearFormularioFactura() {
         createForm?.reset();
+        limpiarDuplicada();
         lineas = [];
         renderizarLineas();
         if (lineProductSearch) lineProductSearch.value = "";
@@ -235,7 +249,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const yaExiste = lineas.find((linea) => linea.producto_id === productoId);
         if (yaExiste) {
-            yaExiste.cantidad += 1;
+            yaExiste.cantidad = String((leerEntero(yaExiste.cantidad) ?? 0) + 1);
             renderizarLineas();
             return;
         }
@@ -243,8 +257,8 @@ document.addEventListener("DOMContentLoaded", () => {
         lineas.push({
             producto_id: producto.id,
             nombre: producto.nombre,
-            cantidad: 1,
-            costo_unitario: producto.costo_unitario || 0,
+            cantidad: "1",
+            costo_unitario: String(producto.costo_unitario || 0),
         });
 
         renderizarLineas();
@@ -255,123 +269,226 @@ document.addEventListener("DOMContentLoaded", () => {
         renderizarLineas();
     }
 
-    function actualizarLinea(productoId, campo, valor) {
-        const linea = lineas.find((l) => l.producto_id === productoId);
-        if (!linea) return;
+    // "1.250" y "1250" valen 1250. "2,5" o "2.5" no son enteros: null.
+    function leerEntero(valor) {
+        const texto = String(valor ?? "").trim();
+        if (!/^(\d+|[1-9]\d{0,2}(\.\d{3})+)$/.test(texto)) return null;
+        return Number(texto.replaceAll(".", ""));
+    }
 
-        const numero = Number(valor);
-        linea[campo] = Number.isFinite(numero) && numero >= 0 ? numero : 0;
+    function subtotalLinea(linea) {
+        return (leerEntero(linea.cantidad) ?? 0) * (leerEntero(linea.costo_unitario) ?? 0);
+    }
 
-        renderizarLineas();
+    function errorDeCampo(campo, valor) {
+        const numero = leerEntero(valor);
+        const esCantidad = campo === "cantidad";
+        const nombre = esCantidad ? "La cantidad" : "El costo unitario";
+
+        if (numero === null) return `${nombre} debe ser un número entero.`;
+        if (esCantidad && numero < 1) return "La cantidad debe ser al menos 1.";
+
+        const maximo = esCantidad ? limites.cantidad : limites.costo_unitario;
+        if (numero > maximo) {
+            return `${nombre} admite hasta ${maximo.toLocaleString("es-CL")}. Revisa si sobra una cifra.`;
+        }
+        return "";
+    }
+
+    function mostrarAviso(elemento, texto) {
+        if (!elemento) return;
+        elemento.textContent = texto;
+        elemento.hidden = !texto;
+    }
+
+    // Marca cada campo malo y muestra el primer problema. Un campo con
+    // error impide enviar el formulario.
+    function validarLineas() {
+        let aviso = "";
+
+        invoiceLinesBody?.querySelectorAll("[data-line-field]").forEach((input) => {
+            const error = errorDeCampo(input.dataset.lineField, input.value);
+            input.setCustomValidity(error);
+            aviso ||= error;
+        });
+
+        if (!aviso && calcularTotales().total > limites.total) {
+            aviso = `El total supera ${formatMoney(limites.total)}. Revisa cantidades y costos.`;
+        }
+
+        mostrarAviso(linesWarning, aviso);
+        return aviso;
     }
 
     function renderizarLineas() {
         if (!invoiceLinesBody) return;
 
-        if (lineas.length === 0) {
-            invoiceLinesBody.innerHTML = "";
-            if (invoiceLinesEmpty) invoiceLinesEmpty.hidden = false;
-        } else {
-            if (invoiceLinesEmpty) invoiceLinesEmpty.hidden = true;
+        if (invoiceLinesEmpty) invoiceLinesEmpty.hidden = lineas.length !== 0;
 
-            invoiceLinesBody.innerHTML = lineas
-                .map((linea) => {
-                    const subtotal = linea.cantidad * linea.costo_unitario;
+        invoiceLinesBody.innerHTML = lineas
+            .map(
+                (linea) => `
+                <tr data-line-row="${linea.producto_id}">
+                    <td data-line-name></td>
+                    <td>
+                        <input
+                            type="text"
+                            inputmode="numeric"
+                            autocomplete="off"
+                            aria-label="Cantidad"
+                            data-line-field="cantidad"
+                        >
+                    </td>
+                    <td>
+                        <input
+                            type="text"
+                            inputmode="numeric"
+                            autocomplete="off"
+                            aria-label="Costo unitario"
+                            data-line-field="costo_unitario"
+                        >
+                    </td>
+                    <td data-line-subtotal></td>
+                    <td>
+                        <button
+                            type="button"
+                            class="invoice-lines__remove"
+                            aria-label="Quitar línea"
+                        >
+                            ×
+                        </button>
+                    </td>
+                </tr>
+            `
+            )
+            .join("");
 
-                    return `
-                        <tr data-line-row="${linea.producto_id}">
-                            <td>${linea.nombre}</td>
-                            <td>
-                                <input
-                                    type="number"
-                                    min="1"
-                                    value="${linea.cantidad}"
-                                    data-line-field="cantidad"
-                                    data-product-id="${linea.producto_id}"
-                                >
-                            </td>
-                            <td>
-                                <input
-                                    type="number"
-                                    min="0"
-                                    value="${linea.costo_unitario}"
-                                    data-line-field="costo_unitario"
-                                    data-product-id="${linea.producto_id}"
-                                >
-                            </td>
-                            <td>${formatMoney(subtotal)}</td>
-                            <td>
-                                <button
-                                    type="button"
-                                    class="invoice-lines__remove"
-                                    data-remove-line="${linea.producto_id}"
-                                    aria-label="Quitar línea"
-                                >
-                                    ×
-                                </button>
-                            </td>
-                        </tr>
-                    `;
-                })
-                .join("");
+        lineas.forEach((linea, indice) => {
+            const fila = invoiceLinesBody.rows[indice];
+            const subtotal = fila.querySelector("[data-line-subtotal]");
 
-            invoiceLinesBody.querySelectorAll("[data-line-field]").forEach((input) => {
+            fila.querySelector("[data-line-name]").textContent = linea.nombre;
+            subtotal.textContent = formatMoney(subtotalLinea(linea));
+
+            fila.querySelectorAll("[data-line-field]").forEach((input) => {
+                const campo = input.dataset.lineField;
+                input.value = linea[campo];
+
+                // Solo se actualiza el subtotal: volver a dibujar la tabla
+                // aquí quitaría el foco después de cada cifra.
                 input.addEventListener("input", () => {
-                    actualizarLinea(
-                        Number(input.dataset.productId),
-                        input.dataset.lineField,
-                        input.value
-                    );
+                    linea[campo] = input.value;
+                    subtotal.textContent = formatMoney(subtotalLinea(linea));
+                    actualizarTotales();
                 });
             });
 
-            invoiceLinesBody.querySelectorAll("[data-remove-line]").forEach((button) => {
-                button.addEventListener("click", () => {
-                    quitarLinea(Number(button.dataset.removeLine));
-                });
+            fila.querySelector(".invoice-lines__remove").addEventListener("click", () => {
+                quitarLinea(linea.producto_id);
             });
-        }
+        });
 
         actualizarTotales();
     }
 
-    function actualizarTotales() {
-        const neto = lineas.reduce(
-            (acumulado, linea) => acumulado + linea.cantidad * linea.costo_unitario,
-            0
-        );
-
+    function calcularTotales() {
+        const neto = lineas.reduce((suma, linea) => suma + subtotalLinea(linea), 0);
         const tasa = Number(taxRateInput?.value) || 0;
         const iva = Math.round(neto * (tasa / 100));
-        const total = neto + iva;
+        return { neto, iva, total: neto + iva };
+    }
+
+    function actualizarTotales() {
+        const { neto, iva, total } = calcularTotales();
 
         if (previewNet) previewNet.textContent = formatMoney(neto);
         if (previewTax) previewTax.textContent = formatMoney(iva);
         if (previewTotal) previewTotal.textContent = formatMoney(total);
+
+        validarLineas();
     }
 
     taxRateInput?.addEventListener("input", actualizarTotales);
 
     // =====================================================
+    // AVISO DE FACTURA DUPLICADA
+    // =====================================================
+
+    let consultaDuplicada = 0;
+
+    function limpiarDuplicada() {
+        consultaDuplicada += 1; // descarta respuestas que vengan en camino
+        numberInput?.setCustomValidity("");
+        mostrarAviso(duplicateWarning, "");
+    }
+
+    async function revisarDuplicada() {
+        limpiarDuplicada();
+        const consulta = consultaDuplicada;
+        if (!numberInput?.value.trim()) return;
+
+        // Misma regla que FacturaService.normalizar_numero().
+        const numero = numberInput.value.replace(/[\s.]/g, "").replace(/^0+/, "");
+        if (!/^\d{1,10}$/.test(numero)) {
+            const error = "El número de factura debe tener solo números, hasta 10 cifras.";
+            numberInput.setCustomValidity(error);
+            mostrarAviso(duplicateWarning, error);
+            return;
+        }
+
+        if (!providerSelect?.value) return;
+
+        const parametros = new URLSearchParams({
+            proveedor_id: providerSelect.value,
+            numero_factura: numberInput.value,
+        });
+
+        try {
+            const respuesta = await fetch(`/facturas/duplicada?${parametros}`);
+            if (!respuesta.ok) return;
+            const datos = await respuesta.json();
+            if (consulta !== consultaDuplicada || !datos.duplicada) return;
+
+            numberInput.setCustomValidity("Esta factura ya está ingresada.");
+            mostrarAviso(duplicateWarning, datos.mensaje);
+        } catch (error) {
+            // Sin aviso previo no pasa nada: el servidor la rechaza al guardar.
+            console.error(error);
+        }
+    }
+
+    numberInput?.addEventListener("input", limpiarDuplicada);
+    numberInput?.addEventListener("change", revisarDuplicada);
+    providerSelect?.addEventListener("change", revisarDuplicada);
+
+    // =====================================================
     // ENVÍO DEL FORMULARIO
     // =====================================================
 
-    createForm?.addEventListener("submit", (event) => {
+    createForm?.addEventListener("submit", async (event) => {
+        // Se envía al final con submit(), después de revisar la duplicada:
+        // si el servidor rechaza, la página recarga y se pierde lo escrito.
+        event.preventDefault();
+
         if (lineas.length === 0) {
-            event.preventDefault();
             alert("Agrega al menos un producto a la factura antes de guardarla.");
             return;
         }
 
+        if (validarLineas() || submitButton?.disabled) return;
+
+        if (submitButton) submitButton.disabled = true;
+        await revisarDuplicada();
+
         if (!createForm.reportValidity()) {
-            event.preventDefault();
+            if (submitButton) submitButton.disabled = false;
             return;
         }
 
         const payload = lineas.map((linea) => ({
             producto_id: linea.producto_id,
-            cantidad: linea.cantidad,
-            costo_unitario: linea.costo_unitario,
+            cantidad: leerEntero(linea.cantidad),
+            costo_unitario: leerEntero(linea.costo_unitario),
         }));
 
         if (lineasJsonInput) {
@@ -379,11 +496,10 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         if (submitButton) {
-            submitButton.disabled = true;
             submitButton.textContent = "Guardando...";
         }
-        // No se hace preventDefault: el formulario sigue su envío
-        // normal hacia POST /facturas/crear.
+
+        createForm.submit();
     });
 
     // =====================================================

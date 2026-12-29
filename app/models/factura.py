@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import ForeignKey, Integer, String, func
+from sqlalchemy import ForeignKey, Index, Integer, String, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -20,6 +20,19 @@ class FacturaCompra(Base):
     """
 
     __tablename__ = "facturas_compra"
+
+    # La "llave" de una factura: proveedor + número, sin puntos,
+    # espacios ni ceros a la izquierda. Las anuladas no cuentan, así se puede volver a ingresar
+    # una factura que se anuló por error.
+    __table_args__ = (
+        Index(
+            "uq_facturas_compra_proveedor_numero_vigente",
+            "proveedor_id",
+            text("ltrim(translate(numero_factura, '. ', ''), '0')"),
+            unique=True,
+            postgresql_where=text("estado <> 'anulada'"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
 

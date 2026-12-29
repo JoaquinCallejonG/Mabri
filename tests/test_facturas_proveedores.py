@@ -140,25 +140,133 @@ def test_factura_desde_el_formulario(
     assert "555" in cliente_autenticado.get(f"/proveedores/{proveedor.id}").text
 
 
-@pytest.mark.xfail(
-    strict=True, reason="M-07: la misma factura se puede ingresar dos veces"
-)
+@pytest.mark.parametrize("repetido", ["100", " 100 ", "00100", "1.00"])
 def test_misma_factura_no_suma_stock_dos_veces(
-    db, usuario, proveedor, crear_producto
+    db, usuario, proveedor, crear_producto, repetido
 ):
     producto = crear_producto(stock=0)
     comprar(db, usuario, proveedor, [(producto, 5, 1000)])
-    try:
+    with pytest.raises(ValueError, match="Ya ingresaste la factura"):
+        comprar(db, usuario, proveedor, [(producto, 5, 1000)], numero_factura=repetido)
+    db.rollback()
+    db.refresh(producto)
+    assert producto.stock == 5
+    assert db.scalar(select(func.count()).select_from(FacturaCompra)) == 1
+
+
+def test_factura_antigua_con_puntos_tambien_cuenta(
+    db, usuario, proveedor, crear_producto
+):
+    """Antes el número se guardaba tal como se escribía."""
+    factura = comprar(db, usuario, proveedor, [(crear_producto(), 5, 1000)])
+    factura.numero_factura = " 01.234 "
+    db.commit()
+    with pytest.raises(ValueError, match="Ya ingresaste"):
+        comprar(db, usuario, proveedor, [(crear_producto(), 5, 1000)], numero_factura="1234")
+
+
+def test_otro_proveedor_puede_usar_el_mismo_numero(
+    db, usuario, proveedor, crear_producto
+):
+    producto = crear_producto(stock=0)
+    otro = ProveedorService.crear_proveedor(db, "77.000.000-0", "Otra")
+    comprar(db, usuario, proveedor, [(producto, 5, 1000)])
+    comprar(db, usuario, otro, [(producto, 2, 1000)])
+    assert producto.stock == 7
+
+
+def test_factura_anulada_se_puede_volver_a_ingresar(
+    db, usuario, proveedor, crear_producto
+):
+    producto = crear_producto(stock=0)
+    primera = comprar(db, usuario, proveedor, [(producto, 50, 1000)])
+    FacturaService.anular_factura(db, primera.id, usuario.id)
+    comprar(db, usuario, proveedor, [(producto, 5, 1000)])
+    assert producto.stock == 5
+    with pytest.raises(ValueError, match="Ya ingresaste"):
         comprar(db, usuario, proveedor, [(producto, 5, 1000)])
-    except ValueError:
-        db.rollback()
+
+
+def test_la_base_impide_la_duplicada_aunque_falle_la_consulta_previa(
+    db, usuario, proveedor, crear_producto, monkeypatch
+):
+    """Dos envíos a la vez: ambos consultan antes de que el otro guarde."""
+    producto = crear_producto(stock=0)
+    comprar(db, usuario, proveedor, [(producto, 5, 1000)])
+    monkeypatch.setattr(
+        FacturaRepository, "buscar_vigente", lambda *args, **kwargs: None
+    )
+    with pytest.raises(ValueError, match="ya está ingresada"):
+        comprar(db, usuario, proveedor, [(producto, 5, 1000)])
     db.refresh(producto)
     assert producto.stock == 5
 
 
-@pytest.mark.xfail(
-    strict=True, reason="M-19: el total facturado incluye facturas anuladas"
-)
+@pytest.mark.parametrize("numero", ["", "  ", "0", "ABC", "12-A", "12345678901"])
+def test_numero_de_factura_invalido(db, usuario, proveedor, crear_producto, numero):
+    with pytest.raises(ValueError, match="número de factura"):
+        comprar(db, usuario, proveedor, [(crear_producto(), 1, 100)], numero_factura=numero)
+
+
+def test_aviso_de_factura_duplicada(
+    db, usuario, cliente, cliente_autenticado, proveedor, crear_producto
+):
+    factura = comprar(db, usuario, proveedor, [(crear_producto(), 1, 1000)])
+
+    def consultar(proveedor_id, numero):
+        return cliente_autenticado.get(
+            "/facturas/duplicada",
+            params={"proveedor_id": proveedor_id, "numero_factura": numero},
+        ).json()
+
+    aviso = consultar(proveedor.id, "0100")
+    assert aviso["duplicada"] is True
+    assert "$1.190" in aviso["mensaje"] and "01-09-2026" in aviso["mensaje"]
+    assert consultar(proveedor.id, "101") == {"duplicada": False}
+    assert consultar(proveedor.id, "ABC") == {"duplicada": False}
+    FacturaService.anular_factura(db, factura.id, usuario.id)
+    assert consultar(proveedor.id, "100") == {"duplicada": False}
+
+
+def test_limites_de_la_compra(db, usuario, proveedor, crear_producto):
+    producto = crear_producto(stock=0)
+    comprar(db, usuario, proveedor, [(producto, 10_000, 100)])
+    assert producto.stock == 10_000
+    comprar(db, usuario, proveedor, [(producto, 1, 1_000_000)], numero_factura="101")
+
+    for cantidad, costo, texto in [
+        (10_001, 100, "10.000 unidades"),
+        (1, 1_000_001, "1.000.000"),
+        (10_000, 1_000_000, "100.000.000"),
+        (2.5, 100, "números enteros"),
+        (True, 100, "números enteros"),
+    ]:
+        with pytest.raises(ValueError, match=texto):
+            comprar(db, usuario, proveedor, [(producto, cantidad, costo)], numero_factura="102")
+
+
+@pytest.mark.parametrize("iva", [-1, 101, float("inf"), float("nan")])
+def test_iva_fuera_de_rango(db, usuario, proveedor, crear_producto, iva):
+    with pytest.raises(ValueError, match="IVA"):
+        comprar(db, usuario, proveedor, [(crear_producto(), 1, 100)], porcentaje_iva=iva)
+
+
+def test_total_facturado_suma_solo_las_vigentes(
+    db, usuario, proveedor, crear_producto
+):
+    producto = crear_producto()
+    comprar(db, usuario, proveedor, [(producto, 1, 1000)])
+    anulada = comprar(db, usuario, proveedor, [(producto, 1, 5000)], numero_factura="101")
+    FacturaService.anular_factura(db, anulada.id, usuario.id)
+    assert FacturaService.obtener_resumen(db) == {
+        "cantidad_facturas": 2,
+        "total_neto": 1000,
+        "total_iva": 190,
+        "total_facturado": 1190,
+        "pendientes": 1,
+    }
+
+
 def test_total_facturado_no_cuenta_anuladas(
     db, usuario, cliente_autenticado, proveedor, crear_producto, monkeypatch
 ):
