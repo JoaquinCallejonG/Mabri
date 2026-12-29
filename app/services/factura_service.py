@@ -1,9 +1,10 @@
 import re
-from datetime import date
+from datetime import date, timedelta
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.fechas import hoy
 from app.models.factura import FacturaCompra, FacturaDetalle
 from app.repositories.bodega_repository import BodegaRepository
 from app.repositories.factura_repository import FacturaRepository
@@ -19,6 +20,10 @@ MAX_COSTO_UNITARIO = 1_000_000
 MAX_TOTAL = 100_000_000
 # Cuánto puede alejarse el total impreso de lo que suman los productos.
 MAX_AJUSTE_PORCENTAJE = 50
+
+# Fechas de emisión que parecen reales; fuera de esto es un error de tecleo.
+DIAS_ATRAS = timedelta(days=5 * 365)
+DIAS_ADELANTE = timedelta(days=31)
 
 INDICE_FACTURA_UNICA = "uq_facturas_compra_proveedor_numero_vigente"
 
@@ -103,6 +108,14 @@ class FacturaService:
             )
         if fecha_emision is None:
             raise ValueError("Falta la fecha de emisión.")
+        # Un año mal tecleado cambia el orden FIFO y los vencimientos.
+        cambia_fecha = factura is None or factura.fecha_emision != fecha_emision
+        if cambia_fecha and not (
+            hoy() - DIAS_ATRAS <= fecha_emision <= hoy() + DIAS_ADELANTE
+        ):
+            raise ValueError(
+                f"Revisa el año de la fecha de emisión: {fecha_emision:%d/%m/%Y}."
+            )
         if fecha_vencimiento is not None and fecha_vencimiento < fecha_emision:
             raise ValueError("El vencimiento no puede ser anterior a la emisión.")
 

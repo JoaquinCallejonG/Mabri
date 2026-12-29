@@ -34,7 +34,10 @@ logger = logging.getLogger(__name__)
 def _parsear_fecha(valor: str | None):
     if not valor:
         return None
-    return datetime.strptime(valor, "%Y-%m-%d").date()
+    try:
+        return datetime.strptime(valor, "%Y-%m-%d").date()
+    except ValueError:
+        raise ValueError(f"La fecha {valor[:20]} no existe.")
 
 
 def _parsear_pesos(valor: str | None) -> int | None:

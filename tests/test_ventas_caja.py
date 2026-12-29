@@ -132,3 +132,81 @@ def test_cierre_solo_espera_el_efectivo(
     assert diferencia == sesion.diferencia == -500
     assert sesion.estado == "cerrada"
     assert CajaService.obtener_sesion_abierta(db) is None
+
+
+CLAVE_COBRO = "0123456789abcdef0123456789abcdef"
+
+
+def test_un_cobro_reintentado_no_se_guarda_dos_veces(
+    db, usuario, caja_abierta, crear_producto
+):
+    """Se cortó internet al cobrar y el cajero vuelve a apretar el botón."""
+    pan = crear_producto(stock=10)
+    primera = vender(db, usuario, [(pan, 2)], clave_cobro=CLAVE_COBRO)
+    segunda = vender(db, usuario, [(pan, 2)], clave_cobro=CLAVE_COBRO)
+
+    assert segunda.id == primera.id
+    assert contar(db, Venta) == 1
+    assert contar(db, CajaMovimiento) == 1
+    assert pan.stock == 8
+
+
+def test_cobro_reintentado_con_la_caja_ya_cerrada(
+    db, usuario, caja_abierta, crear_producto
+):
+    venta = vender(
+        db, usuario, [(crear_producto(), 1)], metodo_pago="debito", clave_cobro=CLAVE_COBRO
+    )
+    CajaService.cerrar_caja(db, 20000, usuario.id)
+    assert vender(
+        db, usuario, [(crear_producto(), 1)], metodo_pago="debito", clave_cobro=CLAVE_COBRO
+    ).id == venta.id
+
+
+def test_si_cambio_el_precio_no_cobra_otro_total(
+    db, usuario, caja_abierta, crear_producto
+):
+    pan = crear_producto(precio=1800)
+    with pytest.raises(ValueError, match=r"cambió de \$1.500 a \$1.800"):
+        vender(db, usuario, [(pan, 1)], total_mostrado=1500)
+    assert contar(db, Venta) == 0
+
+
+def test_no_se_vende_un_producto_sin_precio(db, usuario, caja_abierta, crear_producto):
+    with pytest.raises(ValueError, match="no tiene precio"):
+        vender(db, usuario, [(crear_producto(precio=0), 1)])
+
+
+@pytest.mark.parametrize(
+    "items",
+    [5, "abc", {"a": 1}, [5], [{"producto_id": 1, "cantidad": 1.9}],
+     [{"producto_id": 1, "cantidad": float("inf")}]],
+)
+def test_carrito_mal_formado_se_rechaza(db, usuario, caja_abierta, items):
+    with pytest.raises(ValueError, match="inválido|vacío"):
+        VentaService.crear_venta(db, items, "debito", usuario.id)
+
+
+def test_el_navegador_no_puede_pedir_descuentos(
+    db, cliente_cajero, cajero, crear_producto
+):
+    pan = crear_producto(precio=1500)
+    CajaService.abrir_caja(db, "tarde", 0, cajero.id)
+    cliente_cajero.post(
+        "/caja/ventas",
+        data={
+            "productos_json": f'[{{"producto_id": {pan.id}, "cantidad": 1}}]',
+            "metodo_pago": "debito",
+            "descuento": "1500",
+        },
+    )
+    assert db.scalar(select(Venta)).total == 1500
+
+
+def test_la_pantalla_pregunta_si_el_cobro_quedo(
+    db, usuario, cliente_autenticado, caja_abierta, crear_producto
+):
+    ruta = f"/caja/cobros/{CLAVE_COBRO}"
+    assert cliente_autenticado.get(ruta).json() == {"registrada": False}
+    vender(db, usuario, [(crear_producto(), 1)], clave_cobro=CLAVE_COBRO)
+    assert cliente_autenticado.get(ruta).json()["registrada"] is True

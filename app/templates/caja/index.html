@@ -700,12 +700,12 @@ Caja | Mabri POS
                 action="/caja/ventas"
                 id="formulario-venta"
                 data-max-monto="{{ max_monto }}"
+                data-turno="{{ usuario.id }}-{{ caja_actual.id }}"
                 novalidate
             >
 
                 <input type="hidden" id="productos_json" name="productos_json">
-                <input type="hidden" id="subtotal_input" name="subtotal">
-                <input type="hidden" id="descuento_input" name="descuento" value="0">
+                <input type="hidden" id="clave_cobro" name="clave_cobro">
                 <input type="hidden" id="total_input" name="total">
 
                 <fieldset class="payment-methods">

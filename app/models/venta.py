@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import ForeignKey, Integer, String, func, text
+from sqlalchemy import ForeignKey, Integer, String, UniqueConstraint, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -16,6 +16,9 @@ class Venta(Base):
     """
 
     __tablename__ = "ventas"
+    __table_args__ = (
+        UniqueConstraint("clave_cobro", name="uq_ventas_clave_cobro"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
 
@@ -65,6 +68,12 @@ class Venta(Base):
         String(20), nullable=False, default="completada"
     )
     # completada | anulada
+
+    # La genera la pantalla en cada cobro. Si un cobro llega dos veces, por un
+    # corte de internet, la base no lo guarda de nuevo.
+    clave_cobro: Mapped[str | None] = mapped_column(
+        String(32), nullable=True
+    )
 
     fecha_venta: Mapped[datetime] = mapped_column(server_default=func.now())
 

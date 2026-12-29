@@ -56,6 +56,8 @@ class CajaService:
 
         if not turno.strip():
             raise ValueError("Debes indicar el turno.")
+        if len(turno.strip()) > 30:
+            raise ValueError("El nombre del turno admite hasta 30 letras.")
 
         if monto_inicial < 0:
             raise ValueError("El monto inicial no puede ser negativo.")

@@ -7,6 +7,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from app.core.dependencies import DatabaseSession, UsuarioActual
 from app.core.respuestas import volver
 from app.repositories.usuario_repository import UsuarioRepository
+from app.repositories.venta_repository import VentaRepository
 from app.services.caja_service import CATEGORIAS, MAX_MONTO, CajaService, pesos
 from app.services.cliente_service import ClienteService
 from app.services.producto_service import ProductoService
@@ -30,6 +31,13 @@ def _rechazar(db, accion: str, error: ValueError) -> RedirectResponse:
     db.rollback()
     logger.warning("No se pudo %s: %s", accion, error)
     return _volver(error=str(error))
+
+
+def _mensaje_venta(venta) -> str:
+    mensaje = f"Venta registrada. Boleta N° {venta.numero_boleta}."
+    if venta.monto_recibido is not None:
+        mensaje += f" Vuelto: {pesos(venta.monto_recibido - venta.total)}."
+    return mensaje
 
 
 def _construir_producto_dict(producto) -> dict:
@@ -135,10 +143,11 @@ def registrar_venta(
     db: DatabaseSession,
     usuario_actual: UsuarioActual,
     productos_json: str = Form(...),
-    descuento: int = Form(0),
     metodo_pago: str = Form(...),
     monto_recibido: int | None = Form(None),
     cliente_id: int | None = Form(None),
+    total: int | None = Form(None),
+    clave_cobro: str | None = Form(None),
 ):
     try:
         items = json.loads(productos_json)
@@ -151,18 +160,27 @@ def registrar_venta(
             items=items,
             metodo_pago=metodo_pago,
             usuario_id=usuario_actual.id,
-            descuento=descuento,
+            total_mostrado=total,
+            clave_cobro=clave_cobro,
             monto_recibido=monto_recibido,
             cliente_id=cliente_id,
         )
     except ValueError as error:
         return _rechazar(db, "registrar la venta", error)
 
-    mensaje = f"Venta registrada. Boleta N° {venta.numero_boleta}."
-    if venta.monto_recibido is not None:
-        mensaje += f" Vuelto: {pesos(venta.monto_recibido - venta.total)}."
+    cobro = {"cobro": venta.clave_cobro} if venta.clave_cobro else {}
+    return _volver(mensaje=_mensaje_venta(venta), **cobro)
 
-    return _volver(mensaje=mensaje)
+
+@router.get("/cobros/{clave_cobro}")
+def consultar_cobro(
+    db: DatabaseSession, usuario_actual: UsuarioActual, clave_cobro: str
+):
+    """Tras un corte de internet, la pantalla pregunta si el cobro quedó guardado."""
+    venta = VentaRepository.obtener_por_clave(db, clave_cobro)
+    if venta is None:
+        return {"registrada": False}
+    return {"registrada": True, "mensaje": _mensaje_venta(venta)}
 
 
 @router.post("/ventas/{venta_id}/anular")
