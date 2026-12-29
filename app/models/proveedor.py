@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import String, Text, func
+from sqlalchemy import Index, String, Text, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -16,14 +16,21 @@ class Proveedor(Base):
 
     __tablename__ = "proveedores"
 
+    # Un RUT no se repite entre proveedores activos, aunque se escriba
+    # distinto. Misma limpieza que app/core/rut.py.
+    __table_args__ = (
+        Index(
+            "uq_proveedores_rut_activo",
+            text("ltrim(translate(upper(rut), '.- ', ''), '0')"),
+            unique=True,
+            postgresql_where=text("estado = 'activo'"),
+        ),
+    )
+
     id: Mapped[int] = mapped_column(primary_key=True)
 
     codigo_interno: Mapped[str | None] = mapped_column(String(10), nullable=True)
     rut: Mapped[str] = mapped_column(String(20), nullable=False)
-    # Nota: no se declara unique=True aquí porque la tabla real (creada
-    # fuera de Alembic) no tiene ese constraint hoy. Si quieres exigir
-    # RUT único, hazlo con una migración explícita, no cambiando solo
-    # el modelo (Alembic autogenerate lo detectaría como un diff nuevo).
     nombre: Mapped[str] = mapped_column(String(150), nullable=False)
     direccion: Mapped[str | None] = mapped_column(String(250), nullable=True)
     email: Mapped[str | None] = mapped_column(String(150), nullable=True)

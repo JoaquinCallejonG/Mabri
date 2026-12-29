@@ -1,9 +1,11 @@
 import logging
+import re
 
-from fastapi import APIRouter, Form, Request, status
+from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from app.core.dependencies import DatabaseSession, UsuarioActual
+from app.core.dependencies import DatabaseSession, SoloAdministrador
+from app.core.respuestas import volver
 from app.repositories.proveedor_repository import ProveedorRepository
 from app.services.factura_service import FacturaService
 from app.services.proveedor_service import ProveedorService
@@ -47,55 +49,66 @@ def _construir_factura_resumen(factura) -> dict:
     }
 
 
+def _volver_a(origen: str, **aviso: str) -> RedirectResponse:
+    """Solo a pantallas de Mabri: `origen` llega desde el navegador."""
+    if not re.fullmatch(r"/(facturas|proveedores(/[0-9]+)?)", origen):
+        origen = "/proveedores"
+    return volver(origen, **aviso)
+
+
+def _resumir_facturas(facturas: list) -> dict:
+    """Sumas de un grupo de facturas. Las anuladas se cuentan aparte."""
+    vigentes = [f for f in facturas if f.estado != "anulada"]
+    pendientes = [f for f in vigentes if f.estado != "pagada"]
+    return {
+        "cantidad_facturas": len(vigentes),
+        "anuladas": len(facturas) - len(vigentes),
+        "pendientes": len(pendientes),
+        "por_pagar": sum(f.monto_total for f in pendientes),
+        "pagadas": len(vigentes) - len(pendientes),
+        "total_comprado": sum(f.monto_total for f in vigentes),
+        "ultima_compra": (
+            f"{max(f.fecha_emision for f in vigentes):%Y-%m-%d}" if vigentes else None
+        ),
+    }
+
+
 @router.get("", response_class=HTMLResponse)
 def mostrar_proveedores(
     request: Request,
     db: DatabaseSession,
-    usuario_actual: UsuarioActual,
+    usuario_actual: SoloAdministrador,
 ):
-    proveedores_orm = ProveedorRepository.listar_activos(db)
+    proveedores = [
+        {
+            "id": proveedor.id,
+            "nombre": proveedor.nombre,
+            "rut": proveedor.rut,
+            "telefono": proveedor.telefono,
+            "email": proveedor.email,
+            "activo": proveedor.estado == "activo",
+            "por_revisar": ProveedorService.por_revisar(proveedor),
+            **_resumir_facturas(FacturaService.listar_por_proveedor(db, proveedor.id)),
+        }
+        for proveedor in ProveedorRepository.listar_todos(db)
+    ]
+    activos = [p for p in proveedores if p["activo"]]
 
-    proveedores = []
-    total_general = 0
-
-    for proveedor in proveedores_orm:
-        facturas_proveedor = FacturaService.listar_por_proveedor(db, proveedor.id)
-        vigentes = [f for f in facturas_proveedor if f.estado != "anulada"]
-        total_comprado = sum(f.monto_total for f in vigentes)
-        total_general += total_comprado
-
-        ultima_compra = None
-        if facturas_proveedor:
-            ultima_compra = max(f.fecha_emision for f in facturas_proveedor)
-
-        proveedores.append(
-            {
-                "id": proveedor.id,
-                "nombre": proveedor.nombre,
-                "rut": proveedor.rut,
-                "telefono": proveedor.telefono,
-                "email": proveedor.email,
-                "direccion": proveedor.direccion,
-                "cantidad_facturas": len(facturas_proveedor),
-                "total_comprado": total_comprado,
-                "ultima_compra": (
-                    ultima_compra.strftime("%Y-%m-%d") if ultima_compra else None
-                ),
-            }
-        )
-
+    # Los totales incluyen a los desactivados: así coinciden con Facturas.
     resumen = {
-        "cantidad_proveedores": len(proveedores),
-        "con_compras": sum(1 for p in proveedores if p["cantidad_facturas"] > 0),
-        "total_comprado": total_general,
+        "cantidad_proveedores": len(activos),
+        "por_revisar": sum(1 for p in activos if p["por_revisar"]),
+        "por_pagar": sum(p["por_pagar"] for p in proveedores),
+        "total_comprado": sum(p["total_comprado"] for p in proveedores),
     }
 
     return templates.TemplateResponse(
         request=request,
         name="proveedores/index.html",
         context={
-            "usuario": {"nombre": usuario_actual.nombre},
-            "proveedores": proveedores,
+            "usuario": usuario_actual,
+            "proveedores": activos,
+            "desactivados": [p for p in proveedores if not p["activo"]],
             "resumen": resumen,
             "mensaje": request.query_params.get("mensaje"),
             "error": request.query_params.get("error"),
@@ -103,41 +116,56 @@ def mostrar_proveedores(
     )
 
 
+@router.get("/revisar")
+def revisar_proveedor(
+    db: DatabaseSession,
+    usuario_actual: SoloAdministrador,
+    rut: str = "",
+    nombre: str = "",
+    telefono: str = "",
+    email: str = "",
+    direccion: str = "",
+    proveedor_id: int | None = None,
+):
+    """Revisa el formulario antes de guardar. No guarda nada."""
+    proveedor = (
+        ProveedorRepository.obtener_por_id(db, proveedor_id) if proveedor_id else None
+    )
+    return ProveedorService.revisar_datos(
+        db,
+        {
+            "rut": rut,
+            "nombre": nombre,
+            "telefono": telefono,
+            "email": email,
+            "direccion": direccion,
+        },
+        proveedor,
+    )
+
+
 @router.get("/{proveedor_id}", response_class=HTMLResponse)
 def mostrar_detalle_proveedor(
     request: Request,
     db: DatabaseSession,
-    usuario_actual: UsuarioActual,
+    usuario_actual: SoloAdministrador,
     proveedor_id: int,
 ):
     proveedor = ProveedorRepository.obtener_por_id(db, proveedor_id)
     if proveedor is None:
-        return RedirectResponse(
-            url="/proveedores?error=Proveedor no encontrado.",
-            status_code=status.HTTP_303_SEE_OTHER,
-        )
+        return volver("/proveedores", error="Proveedor no encontrado.")
 
-    facturas_orm = FacturaService.listar_por_proveedor(db, proveedor_id)
-    facturas = [_construir_factura_resumen(f) for f in facturas_orm]
-
-    vigentes = [f for f in facturas if f["estado"] != "anulada"]
-
-    resumen = {
-        "cantidad_facturas": len(facturas),
-        "total_comprado": sum(f["monto_total"] for f in vigentes),
-        "pendientes": sum(1 for f in facturas if f["estado"] == "pendiente"),
-        "pagadas": sum(1 for f in facturas if f["estado"] == "pagada"),
-        "anuladas": sum(1 for f in facturas if f["estado"] == "anulada"),
-    }
+    facturas = FacturaService.listar_por_proveedor(db, proveedor_id)
 
     return templates.TemplateResponse(
         request=request,
         name="proveedores/detalle.html",
         context={
-            "usuario": {"nombre": usuario_actual.nombre},
+            "usuario": usuario_actual,
             "proveedor": proveedor,
-            "facturas": facturas,
-            "resumen": resumen,
+            "por_revisar": ProveedorService.por_revisar(proveedor),
+            "facturas": [_construir_factura_resumen(f) for f in facturas],
+            "resumen": _resumir_facturas(facturas),
             "mensaje": request.query_params.get("mensaje"),
             "error": request.query_params.get("error"),
         },
@@ -147,7 +175,7 @@ def mostrar_detalle_proveedor(
 @router.post("/crear")
 def crear_proveedor(
     db: DatabaseSession,
-    usuario_actual: UsuarioActual,
+    usuario_actual: SoloAdministrador,
     rut: str = Form(...),
     nombre: str = Form(...),
     codigo_interno: str = Form(""),
@@ -170,21 +198,15 @@ def crear_proveedor(
         )
     except ValueError as error:
         logger.warning("No se pudo crear el proveedor: %s", error)
-        return RedirectResponse(
-            url=f"{origen}?error={error}",
-            status_code=status.HTTP_303_SEE_OTHER,
-        )
+        return _volver_a(origen, error=str(error))
 
-    return RedirectResponse(
-        url=f"{origen}?mensaje=Proveedor creado correctamente.",
-        status_code=status.HTTP_303_SEE_OTHER,
-    )
+    return _volver_a(origen, mensaje="Proveedor creado correctamente.")
 
 
 @router.post("/{proveedor_id}/editar")
 def editar_proveedor(
     db: DatabaseSession,
-    usuario_actual: UsuarioActual,
+    usuario_actual: SoloAdministrador,
     proveedor_id: int,
     rut: str = Form(...),
     nombre: str = Form(...),
@@ -208,33 +230,35 @@ def editar_proveedor(
             descripcion=descripcion or None,
         )
     except ValueError as error:
-        return RedirectResponse(
-            url=f"{origen}?error={error}",
-            status_code=status.HTTP_303_SEE_OTHER,
-        )
+        return _volver_a(origen, error=str(error))
 
-    return RedirectResponse(
-        url=f"{origen}?mensaje=Proveedor actualizado correctamente.",
-        status_code=status.HTTP_303_SEE_OTHER,
-    )
+    return _volver_a(origen, mensaje="Proveedor actualizado correctamente.")
 
 
 @router.post("/{proveedor_id}/eliminar")
 def eliminar_proveedor(
     db: DatabaseSession,
-    usuario_actual: UsuarioActual,
+    usuario_actual: SoloAdministrador,
     proveedor_id: int,
     origen: str = Form("/facturas"),
 ):
     try:
         ProveedorService.desactivar_proveedor(db, proveedor_id)
     except ValueError as error:
-        return RedirectResponse(
-            url=f"{origen}?error={error}",
-            status_code=status.HTTP_303_SEE_OTHER,
-        )
+        return _volver_a(origen, error=str(error))
 
-    return RedirectResponse(
-        url=f"{origen}?mensaje=Proveedor desactivado.",
-        status_code=status.HTTP_303_SEE_OTHER,
-    )
+    return _volver_a(origen, mensaje="Proveedor desactivado.")
+
+
+@router.post("/{proveedor_id}/reactivar")
+def reactivar_proveedor(
+    db: DatabaseSession,
+    usuario_actual: SoloAdministrador,
+    proveedor_id: int,
+):
+    try:
+        proveedor = ProveedorService.reactivar_proveedor(db, proveedor_id)
+    except ValueError as error:
+        return volver("/proveedores", error=str(error))
+
+    return volver("/proveedores", mensaje=f"{proveedor.nombre} está activo de nuevo.")

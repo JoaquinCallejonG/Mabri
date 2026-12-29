@@ -149,7 +149,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     button.dataset.cost ?? "0";
                 document.getElementById("edit-margin").value =
                     button.dataset.margin ?? "0";
-                document.getElementById("edit-stock").value =
+                document.getElementById("edit-stock").textContent =
                     button.dataset.stock ?? "0";
                 document.getElementById("edit-minimum").value =
                     button.dataset.minimum ?? "0";

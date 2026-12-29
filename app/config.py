@@ -33,6 +33,9 @@ class Settings(BaseSettings):
         alias="SESSION_MAX_AGE",
     )
 
+    # Carpeta privada con los PDF de las facturas. Se respalda junto con la base.
+    archivos_dir: str = Field(default="archivos", alias="ARCHIVOS_DIR")
+
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
 
     model_config = SettingsConfigDict(

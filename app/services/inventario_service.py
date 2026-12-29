@@ -6,15 +6,38 @@ from app.repositories.movimiento_inventario_repository import (
     MovimientoInventarioRepository,
 )
 from app.repositories.producto_repository import ProductoRepository
+from app.services.bodega_service import BodegaService
+from app.services.lote_service import LoteService
 
 
 TIPOS_MOVIMIENTO_VALIDOS = {"entrada", "salida", "ajuste"}
+MAX_STOCK = 1_000_000
 
 
 class InventarioService:
     """
     Única puerta de entrada para modificar el stock de un producto.
     """
+
+    @staticmethod
+    def estado_stock(producto: Producto) -> str:
+        """
+        "sin_stock", "bajo" o "disponible". Única definición: la usan
+        Productos, Inventario, Dashboard y los avisos.
+        """
+        if producto.stock <= 0:
+            return "sin_stock"
+        return "bajo" if producto.stock <= producto.stock_minimo else "disponible"
+
+    @staticmethod
+    def resumir_stock(productos: list[Producto]) -> dict[str, int]:
+        estados = [InventarioService.estado_stock(p) for p in productos]
+        return {
+            "productos": len(productos),
+            "unidades": sum(p.stock for p in productos),
+            "stock_bajo": estados.count("bajo"),
+            "sin_stock": estados.count("sin_stock"),
+        }
 
     @staticmethod
     def _aplicar_movimiento(
@@ -45,7 +68,10 @@ class InventarioService:
         if cantidad < 0:
             raise ValueError("La cantidad no puede ser negativa.")
 
-        producto = ProductoRepository.obtener_por_id(db, producto_id)
+        if motivo and len(motivo) > 150:
+            motivo = motivo[:149] + "…"
+
+        producto = ProductoRepository.bloquear(db, [producto_id]).get(producto_id)
 
         if producto is None:
             raise ValueError("Producto no encontrado.")
@@ -66,6 +92,9 @@ class InventarioService:
         else:  # ajuste
             stock_nuevo = cantidad
 
+        if stock_nuevo > MAX_STOCK:
+            raise ValueError("El stock no puede pasar de 1.000.000. Revisa la cantidad.")
+
         producto.stock = stock_nuevo
 
         movimiento = MovimientoInventario(
@@ -79,6 +108,8 @@ class InventarioService:
         )
 
         MovimientoInventarioRepository.crear(db, movimiento)
+        LoteService.ajustar_al_stock(db, producto_id, stock_nuevo)
+        BodegaService.ajustar_al_stock(db, producto_id, stock_nuevo, usuario_id)
 
         return producto, movimiento
 

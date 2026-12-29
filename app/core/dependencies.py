@@ -1,4 +1,5 @@
 from typing import Annotated
+from urllib.parse import urlencode
 
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
@@ -42,4 +43,21 @@ def obtener_usuario_actual(
 UsuarioActual = Annotated[
     Usuario,
     Depends(obtener_usuario_actual),
+]
+
+
+def exigir_administrador(usuario: UsuarioActual) -> Usuario:
+    if usuario.rol != "administrador":
+        aviso = urlencode({"error": "Eso solo lo puede hacer un administrador."})
+        raise HTTPException(
+            status_code=status.HTTP_303_SEE_OTHER,
+            headers={"Location": f"/dashboard?{aviso}"},
+        )
+
+    return usuario
+
+
+SoloAdministrador = Annotated[
+    Usuario,
+    Depends(exigir_administrador),
 ]

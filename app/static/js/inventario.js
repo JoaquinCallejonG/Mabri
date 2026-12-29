@@ -36,6 +36,12 @@ document.addEventListener("DOMContentLoaded", () => {
         document.querySelectorAll("[data-inventory-product]")
     );
 
+    // Los avisos llevan a la lista ya filtrada: /inventario?stock=low
+    const pedido = new URLSearchParams(location.search).get("stock");
+    if (stockFilter && ["low", "empty"].includes(pedido)) {
+        stockFilter.value = pedido;
+    }
+
     const emptyMessage = document.getElementById(
         "inventory-product-empty"
     );
@@ -232,7 +238,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     movementType === "salida" &&
                     quantity > currentStock
                 ) {
-                    alert(
+                    Avisos.mostrar(
                         "No puedes retirar más unidades que " +
                         "el stock disponible."
                     );
@@ -240,10 +246,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     return;
                 }
 
-                alert(
-                    "El movimiento fue validado correctamente. " +
-                    "El registro real se habilitará al conectar PostgreSQL."
-                );
+                form.submit();
             });
         });
 

@@ -16,6 +16,10 @@ from app.routes import (
     inventario,
     facturas,
     proveedores,
+    clientes,
+    usuarios,
+    avisos,
+    bodegas,
 )
 
 
@@ -67,6 +71,10 @@ app.include_router(productos.router)
 app.include_router(facturas.router)
 app.include_router(proveedores.router)
 app.include_router(inventario.router)
+app.include_router(clientes.router)
+app.include_router(usuarios.router)
+app.include_router(avisos.router)
+app.include_router(bodegas.router)
 
 
 @app.get("/")

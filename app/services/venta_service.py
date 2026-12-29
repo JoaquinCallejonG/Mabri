@@ -1,16 +1,19 @@
-from datetime import date
-
 from sqlalchemy.orm import Session
 
+from app.core.fechas import hoy
 from app.models.caja import CajaMovimiento
-from app.models.venta import Venta, VentaDetalle
+from app.models.factura import FacturaDetalle
+from app.models.venta import Venta, VentaConsumo, VentaDetalle
 from app.repositories.caja_repository import (
     CajaMovimientoRepository,
     CajaSesionRepository,
 )
+from app.repositories.cliente_repository import ClienteRepository
 from app.repositories.producto_repository import ProductoRepository
 from app.repositories.venta_repository import VentaRepository
+from app.services.caja_service import CajaService, validar_tope
 from app.services.inventario_service import InventarioService
+from app.services.lote_service import LoteService
 
 
 METODOS_PAGO_VALIDOS = {"efectivo", "debito", "credito", "transferencia"}
@@ -25,15 +28,23 @@ class VentaService:
         usuario_id: int,
         descuento: int = 0,
         monto_recibido: int | None = None,
+        cliente_id: int | None = None,
     ) -> Venta:
-        # 1. Validar caja abierta
-        sesion = CajaSesionRepository.obtener_abierta(db)
+        # 1. Validar caja abierta. Queda reservada hasta el commit, para que
+        #    nadie cierre el turno a mitad de la venta.
+        sesion = CajaSesionRepository.obtener_abierta(db, bloquear=True)
         if sesion is None:
             raise ValueError("No hay una caja abierta. Abre caja antes de vender.")
 
         # 2. Validar forma de pago
         if metodo_pago not in METODOS_PAGO_VALIDOS:
             raise ValueError(f"Método de pago inválido: {metodo_pago!r}.")
+
+        # El cliente es opcional; si viene, debe existir y estar activo.
+        if cliente_id is not None:
+            cliente = ClienteRepository.obtener_por_id(db, cliente_id)
+            if cliente is None or not cliente.activo:
+                raise ValueError("El cliente elegido no existe o está desactivado.")
 
         # 3. Validar carrito
         if not items:
@@ -44,8 +55,9 @@ class VentaService:
 
         # 4. Validar productos y stock, recalculando precios desde la
         #    base de datos (nunca desde lo que envía el navegador).
-        lineas: list[tuple] = []
-        subtotal = 0
+        #    Los productos quedan reservados: otra venta simultánea espera
+        #    y ve el stock que dejó esta.
+        pedidos: list[tuple[int, int]] = []
 
         for item in items:
             try:
@@ -57,7 +69,14 @@ class VentaService:
             if cantidad <= 0:
                 raise ValueError("La cantidad de cada producto debe ser mayor a 0.")
 
-            producto = ProductoRepository.obtener_por_id(db, producto_id)
+            pedidos.append((producto_id, cantidad))
+
+        productos = ProductoRepository.bloquear(db, [p for p, _ in pedidos])
+        lineas: list[tuple] = []
+        subtotal = 0
+
+        for producto_id, cantidad in pedidos:
+            producto = productos.get(producto_id)
 
             if producto is None or not producto.activo:
                 raise ValueError(f"El producto #{producto_id} no existe o está inactivo.")
@@ -79,12 +98,17 @@ class VentaService:
         if total < 0:
             raise ValueError("El descuento no puede ser mayor que el subtotal.")
 
+        validar_tope(total)
+
         # 5. Validar pago en efectivo
         if metodo_pago == "efectivo":
             if monto_recibido is None or monto_recibido < total:
                 raise ValueError(
                     "El monto recibido en efectivo es insuficiente."
                 )
+            validar_tope(monto_recibido)
+        else:
+            monto_recibido = None  # solo tiene sentido en efectivo
 
         # 6. Registrar todo en una sola transacción.
         #    `numero_boleta` NO se setea acá: PostgreSQL lo asigna
@@ -94,6 +118,7 @@ class VentaService:
         venta = Venta(
             usuario_id=usuario_id,
             caja_sesion_id=sesion.id,
+            cliente_id=cliente_id,
             subtotal=subtotal,
             descuento=descuento,
             total=total,
@@ -104,14 +129,28 @@ class VentaService:
         VentaRepository.crear_encabezado(db, venta)
 
         for producto, cantidad, precio_unitario, subtotal_linea in lineas:
+            # Primero los lotes (costo FIFO), después el stock.
+            consumos = LoteService.consumir(db, producto, cantidad)
+
             detalle = VentaDetalle(
                 venta_id=venta.id,
                 producto_id=producto.id,
                 cantidad=cantidad,
                 precio_unitario=precio_unitario,
                 subtotal=subtotal_linea,
+                costo_total=sum(unidades * costo for _, unidades, costo in consumos),
             )
             VentaRepository.agregar_detalle(db, detalle)
+
+            for lote, unidades, costo in consumos:
+                db.add(
+                    VentaConsumo(
+                        venta_detalle_id=detalle.id,
+                        factura_detalle_id=lote.id if lote else None,
+                        cantidad=unidades,
+                        costo_unitario=costo,
+                    )
+                )
 
             # Descuenta stock dentro de la MISMA transacción (sin commit
             # propio: ver InventarioService._aplicar_movimiento).
@@ -130,8 +169,9 @@ class VentaService:
             origen="venta",
             referencia_id=venta.id,
             monto=total,
-            fecha=date.today(),
+            fecha=hoy(),
             descripcion=f"Venta #{venta.id} — {metodo_pago}",
+            usuario_id=usuario_id,
         )
         CajaMovimientoRepository.crear(db, movimiento_caja)
 
@@ -151,20 +191,33 @@ class VentaService:
         venta_id: int,
         usuario_id: int,
         motivo: str | None = None,
+        solo_turno_actual: bool = False,
     ) -> Venta:
         """
         Anula una venta ya completada: revierte el stock de cada línea
         (movimiento de tipo "entrada", trazable en el historial de
         inventario) y registra un movimiento de caja negativo que
-        compensa el ingreso original. Nunca borra la venta ni sus
+        compensa el ingreso original. El movimiento va al turno abierto
+        ahora, que es de donde sale el dinero: si la venta era de un
+        turno ya cerrado, ese cierre no cambia. Nunca borra la venta ni sus
         detalles — solo cambia `estado` a "anulada" (sección 8, punto
         10 del Prompt Maestro: no eliminar físicamente).
         """
 
-        venta = VentaRepository.obtener_por_id(db, venta_id)
+        sesion = CajaSesionRepository.obtener_abierta(db, bloquear=True)
+        if sesion is None:
+            raise ValueError("No hay una caja abierta. Abre caja antes de anular.")
+
+        venta = VentaRepository.obtener_por_id(db, venta_id, bloquear=True)
 
         if venta is None:
             raise ValueError("Venta no encontrada.")
+
+        if solo_turno_actual and venta.caja_sesion_id != sesion.id:
+            raise ValueError(
+                f"La boleta N° {venta.numero_boleta} es de otro turno. "
+                "Solo un administrador puede anularla."
+            )
 
         if venta.estado != "completada":
             raise ValueError(
@@ -180,6 +233,11 @@ class VentaService:
                 "no se puede anular de forma segura."
             )
 
+        if venta.metodo_pago == "efectivo":
+            CajaService.exigir_efectivo(db, sesion, venta.total)
+
+        ProductoRepository.bloquear(db, [d.producto_id for d in detalles])
+
         for detalle in detalles:
             InventarioService._aplicar_movimiento(
                 db,
@@ -190,18 +248,28 @@ class VentaService:
                 motivo=f"Anulación venta #{venta.id}",
             )
 
+        # Cada unidad vuelve al lote del que salió.
+        for consumo in VentaRepository.listar_consumos(db, venta.id):
+            if consumo.factura_detalle_id is not None:
+                lote = db.get(
+                    FacturaDetalle, consumo.factura_detalle_id, populate_existing=True
+                )
+                lote.cantidad_disponible += consumo.cantidad
+                db.flush()
+
         descripcion = f"Anulación venta #{venta.id}"
         if motivo:
             descripcion += f" — {motivo}"
 
         movimiento_caja = CajaMovimiento(
-            caja_sesion_id=venta.caja_sesion_id,
+            caja_sesion_id=sesion.id,
             tipo_movimiento="ANULACION_VENTA",
             origen="venta",
             referencia_id=venta.id,
             monto=-venta.total,
-            fecha=date.today(),
+            fecha=hoy(),
             descripcion=descripcion,
+            usuario_id=usuario_id,
         )
         CajaMovimientoRepository.crear(db, movimiento_caja)
 
@@ -216,3 +284,68 @@ class VentaService:
         db.refresh(venta)
 
         return venta
+
+    @staticmethod
+    def listar_turno(db: Session, caja_sesion_id: int) -> list[dict]:
+        """Historial del turno, con las anuladas marcadas."""
+        return VentaService._con_lineas(
+            db,
+            VentaRepository.listar_por_sesion(
+                db, caja_sesion_id, incluir_anuladas=True
+            ),
+        )
+
+    @staticmethod
+    def listar_de_cliente(db: Session, cliente_id: int) -> list[dict]:
+        return VentaService._con_lineas(
+            db, VentaRepository.listar_por_cliente(db, cliente_id)
+        )
+
+    @staticmethod
+    def buscar_boleta(db: Session, numero_boleta: int) -> dict | None:
+        """Una venta de cualquier turno, por su número de boleta."""
+        venta = VentaRepository.obtener_por_boleta(db, numero_boleta)
+        return VentaService._con_lineas(db, [venta])[0] if venta else None
+
+    @staticmethod
+    def _con_lineas(db: Session, ventas: list[Venta]) -> list[dict]:
+        lineas_por_venta: dict[int, list[dict]] = {venta.id: [] for venta in ventas}
+
+        for detalle, nombre in VentaRepository.listar_lineas(db, list(lineas_por_venta)):
+            lineas_por_venta[detalle.venta_id].append(
+                {
+                    "nombre": nombre,
+                    "cantidad": detalle.cantidad,
+                    "precio_unitario": detalle.precio_unitario,
+                    "subtotal": detalle.subtotal,
+                    "costo": detalle.costo_total,
+                }
+            )
+
+        clientes = ClienteRepository.por_ids(
+            db, {venta.cliente_id for venta in ventas if venta.cliente_id}
+        )
+
+        filas = []
+        for venta in ventas:
+            lineas = lineas_por_venta[venta.id]
+            costos = [linea["costo"] for linea in lineas]
+            filas.append(
+                {
+                    "id": venta.id,
+                    "numero_boleta": venta.numero_boleta,
+                    "fecha": venta.fecha_venta.strftime("%d/%m/%Y"),
+                    "hora": venta.fecha_venta.strftime("%H:%M"),
+                    "metodo_pago": venta.metodo_pago,
+                    "cliente": (
+                        clientes[venta.cliente_id].nombre if venta.cliente_id else ""
+                    ),
+                    "total": venta.total,
+                    "estado": venta.estado,
+                    "lineas": lineas,
+                    # Vacío si la venta es anterior al registro de costos.
+                    "costo": None if None in costos else sum(costos),
+                }
+            )
+
+        return filas

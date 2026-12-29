@@ -63,3 +63,19 @@ class UsuarioRepository:
         db.refresh(usuario)
 
         return usuario
+
+    @staticmethod
+    def listar(db: Session) -> list[Usuario]:
+        sentencia = select(Usuario).order_by(Usuario.activo.desc(), Usuario.nombre)
+        return list(db.scalars(sentencia).all())
+
+    @staticmethod
+    def bloquear_administradores(db: Session) -> list[Usuario]:
+        """Administradores activos, reservados hasta el commit."""
+        sentencia = (
+            select(Usuario)
+            .where(Usuario.rol == "administrador", Usuario.activo)
+            .order_by(Usuario.id)
+            .with_for_update()
+        )
+        return list(db.scalars(sentencia).all())

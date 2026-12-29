@@ -1,0 +1,123 @@
+/*
+ * TEMA DE MABRI: "Pizarra y amarillo", elegido por Joaquín el 29-12-2026.
+ * Ese mismo día pidió quitar los verdes, quedarse en azules y amarillos, y aclarar.
+ *
+ * Único lugar donde se escriben colores, letras y bordes. Las demás hojas usan
+ * estas variables; tests/test_tema.py falla si alguna escribe un color a mano.
+ *
+ * Regla: el amarillo (--accion) es solo para el botón principal de la pantalla.
+ */
+
+@font-face {
+    font-family: "Bricolage Grotesque";
+    src: url("../fonts/bricolage-grotesque.woff2") format("woff2");
+    font-weight: 200 800;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Nunito Sans";
+    src: url("../fonts/nunito-sans.woff2") format("woff2");
+    font-weight: 200 1000;
+    font-display: swap;
+}
+
+:root {
+    /* Letras */
+    --letra-titulos: "Bricolage Grotesque", system-ui, "Segoe UI", sans-serif;
+    --letra-textos: "Nunito Sans", system-ui, "Segoe UI", sans-serif;
+
+    /* Grosores: negro solo en títulos y números; lo demás, delgado */
+    --peso-texto: 350;
+    --peso-etiqueta: 500;
+    --peso-nombre: 600;
+    --peso-boton: 650;
+    --peso-titulo: 800;
+    --peso-numero: 850;
+
+    /* Tamaño de los números importantes */
+    --numero-grande: 2.15rem;
+    --numero-medio: 1.4rem;
+
+    /* Escala de azules: Mabri es azul pizarra, del más claro al más intenso */
+    --azul-50: #f3f7fa;
+    --azul-100: #e4edf4;
+    --azul-200: #c9dae6;
+    --azul-300: #9fbcd0;
+    --azul-400: #6c94b0;
+    --azul-500: #47718f;
+    --azul-600: #345a76;
+    --azul-700: #284761;
+    --azul-800: #1e303d;
+
+    /* Escala de amarillos */
+    --amarillo-50: #fffaec;
+    --amarillo-100: #fdf0c8;
+    --amarillo-200: #fae19a;
+    --amarillo-300: #f7d061;
+    --amarillo-400: #f4bd2a;
+    --amarillo-500: #e3a90f;
+    --amarillo-800: #7d5200;
+
+    /* Azul: menú, íconos y lo seleccionado */
+    --principal: var(--azul-600);
+    --principal-oscuro: var(--azul-700);
+    --principal-suave: var(--azul-100);
+    --principal-tenue: var(--azul-50);
+    --principal-borde: var(--azul-200);
+    --sobre-oscuro: #ffffff;
+
+    /* Amarillo: el botón principal */
+    --accion: var(--amarillo-400);
+    --accion-fuerte: var(--amarillo-500);
+    --sobre-accion: var(--azul-800);
+
+    /* Fondos. --fondo-pagina es lo que se ve detrás de las tarjetas */
+    --fondo: var(--azul-50);
+    --fondo-pagina: var(--fondo);
+    --fondo-marcado: #e9eff4;
+    --superficie: #ffffff;
+    --superficie-suave: #f8fafc;
+
+    /* Textos */
+    --texto: var(--azul-800);
+    --texto-secundario: #526370;
+    --texto-tenue: #62727e;
+
+    /* Líneas */
+    --borde: #d9dfe3;
+    --borde-suave: #e8ecee;
+
+    /* Estados: azul está bien, amarillo pide atención, rojo es error o anular */
+    --exito: var(--azul-700);
+    --exito-suave: var(--azul-100);
+    --exito-borde: var(--azul-200);
+    --alerta: var(--amarillo-800);
+    --alerta-suave: var(--amarillo-100);
+    --alerta-borde: var(--amarillo-200);
+    --error: #b3322b;
+    --error-oscuro: #8c231d;
+    --error-suave: #fbe9e7;
+    --error-borde: #ecc4bf;
+
+    /* Medios de pago en los gráficos */
+    --pago-efectivo: var(--amarillo-400);
+    --pago-debito: var(--azul-600);
+    --pago-credito: var(--azul-400);
+    --pago-transferencia: var(--amarillo-800);
+
+    /* Bordes redondeados */
+    --radio-chico: 12px;
+    --radio-medio: 16px;
+    --radio-grande: 22px;
+    --radio-enorme: 28px;
+    --radio-pildora: 999px;
+
+    /* Para sombras y transparencias: rgb(var(--tinta) / 0.1) */
+    --tinta: 40 71 97;
+    --luz: 255 255 255;
+
+    --sombra: 0 8px 24px rgb(var(--tinta) / 0.06);
+    --sombra-alta: 0 24px 70px rgb(var(--tinta) / 0.14);
+    --foco: 0 0 0 3px rgb(var(--tinta) / 0.16);
+}

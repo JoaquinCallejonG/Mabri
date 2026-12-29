@@ -1,0 +1,140 @@
+/*
+ * JERARQUÍA DE LETRAS. Se carga al final para mandar en todas las pantallas.
+ * Título: negro. Texto: delgado. Número importante: grande y negro.
+ * Los grosores y tamaños salen de tema.css.
+ */
+
+/* Textos */
+body {
+    font-weight: var(--peso-texto);
+}
+
+strong,
+b {
+    font-weight: var(--peso-nombre);
+}
+
+/* Títulos: lo único negro, además de los números */
+h1,
+h2,
+h3 {
+    font-weight: var(--peso-titulo);
+}
+
+/* "Método de pago" es el título del paso 3 */
+.payment-methods legend {
+    font-family: var(--letra-titulos);
+    font-weight: var(--peso-titulo);
+}
+
+h1 {
+    letter-spacing: -0.025em;
+    line-height: 1.12;
+}
+
+:is(.invoices-header, .inventory-header, .products-header) h1 {
+    margin-top: 8px;
+}
+
+/* Subtítulos: delgados y con aire respecto de su título */
+:is(.dashboard-header, .register-header, .invoices-header, .inventory-header, .products-header) h1 + p {
+    margin-top: 12px;
+    font-size: 1rem;
+    line-height: 1.55;
+}
+
+:is(.section-heading, .panel-heading, .invoices-panel__heading, .inventory-panel__header, .products-panel__heading, .invoice-lines__header) :is(h2, h3) + p,
+:is(.modal__header, .invoice-modal__header, .movement-modal__header, .product-modal__header) h2 + p {
+    margin-top: 8px;
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+
+/* El nombre de un producto es un dato, no un título */
+.caja-product-card h4,
+.inventory-product__content h3,
+.product-card__body h3 {
+    font-family: var(--letra-textos);
+    font-weight: var(--peso-nombre);
+}
+
+/* Números importantes: totales, cantidades y stock */
+.numero,
+.numero-chico,
+.is-money strong,
+.table-money strong,
+.stat-card__value,
+.invoice-stat strong,
+.inventory-stat strong,
+.product-stat strong,
+.shift-metric strong,
+.register-status__metrics strong,
+.product-card__footer strong,
+.product-card__information strong,
+.inventory-product__stock strong,
+.movement-item__quantity strong,
+.low-stock-item__amount strong,
+.payment-item strong,
+.stock-preview strong,
+.product-stock-note strong,
+.summary-row strong,
+.summary-total strong,
+.change-display strong,
+.charge-button strong,
+.cart-item > strong,
+.quantity-control span,
+.cash-movements strong.is-in,
+.cash-movements strong.is-out,
+.cash-movements__total strong,
+.payment-breakdown strong,
+.expected-cash strong,
+.cash-difference strong,
+.invoice-total-preview strong,
+.invoice-detail__total strong {
+    font-weight: var(--peso-numero);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Tarjetas de resumen: el número es lo primero que se ve */
+.stat-card__value,
+.invoice-stat strong,
+.inventory-stat strong,
+.product-stat strong {
+    font-size: var(--numero-grande);
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+}
+
+.shift-metric strong,
+.register-status__metrics strong,
+.product-card__information strong,
+.product-card__footer strong,
+.inventory-product__stock strong {
+    font-size: var(--numero-medio);
+    line-height: 1.2;
+}
+
+.summary-row strong,
+.payment-item strong,
+.payment-breakdown strong {
+    font-size: 1.05rem;
+}
+
+.stock-label {
+    font-size: 0.85rem;
+}
+
+.summary-total span {
+    font-weight: var(--peso-nombre);
+}
+
+/* Números en tablas */
+.numero,
+.invoices-table td strong.numero,
+.is-money strong,
+.table-money strong {
+    color: var(--texto);
+    font-size: 1.05rem;
+    line-height: 1.2;
+    white-space: nowrap;
+}

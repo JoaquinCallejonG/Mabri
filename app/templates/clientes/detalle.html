@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+
+{% block title %}{{ cliente.nombre }} | Clientes | Mabri POS{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', path='css/facturas.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='css/facturas-extra.css') }}">
+{% endblock %}
+
+{% macro pesos(monto) -%}${{ "{:,.0f}".format(monto).replace(",", ".") }}{%- endmacro %}
+{% set nombres_pago = {
+    "efectivo": "Efectivo",
+    "debito": "Débito",
+    "credito": "Crédito",
+    "transferencia": "Transferencia",
+} %}
+
+{% block content %}
+<section class="invoices-page">
+
+    <header class="invoices-header">
+        <div>
+            <p class="invoices-eyebrow"><a href="/clientes">← Clientes</a></p>
+            <h1>{{ cliente.nombre }}</h1>
+            <p>{{ cliente.rut or "Sin RUT" }}{% if not cliente.activo %} — Desactivado{% endif %}</p>
+        </div>
+
+        {% if usuario.rol == "administrador" %}
+            {% if cliente.activo %}
+                <form
+                    method="post"
+                    action="/clientes/{{ cliente.id }}/desactivar"
+                    data-confirmar="¿Desactivar a {{ cliente.nombre }}?"
+                    data-confirmar-texto="No aparecerá en Caja. Sus compras se conservan."
+                    data-confirmar-boton="Desactivar"
+                >
+                    <button type="submit" class="button button--secondary">Desactivar</button>
+                </form>
+            {% else %}
+                <form method="post" action="/clientes/{{ cliente.id }}/reactivar">
+                    <button type="submit" class="button button--primary">Reactivar</button>
+                </form>
+            {% endif %}
+        {% endif %}
+    </header>
+
+    {% if mensaje %}<div class="page-alert page-alert--success">{{ mensaje }}</div>{% endif %}
+    {% if error %}<div class="page-alert page-alert--error">{{ error }}</div>{% endif %}
+
+    <section class="invoice-stats">
+        <article class="invoice-stat">
+            <span>Compras</span>
+            <strong>{{ compras }}</strong>
+            <small>{% if anuladas %}Más {{ anuladas }} anuladas, que no suman{% else %}Ninguna anulada{% endif %}</small>
+        </article>
+        <article class="invoice-stat">
+            <span>Promedio por compra</span>
+            <strong>{{ pesos(promedio) }}</strong>
+            <small>Sin anuladas</small>
+        </article>
+        <article class="invoice-stat invoice-stat--highlight">
+            <span>Total comprado</span>
+            <strong>{{ pesos(total) }}</strong>
+            <small>Sin anuladas</small>
+        </article>
+    </section>
+
+    <section class="invoices-panel">
+        <div class="invoices-panel__heading">
+            <div><h2>Datos</h2></div>
+        </div>
+
+        <form method="post" action="/clientes/{{ cliente.id }}/editar" class="providers-form" style="margin: 0 24px 24px;" data-validar>
+            <div class="form-field">
+                <label for="cliente-nombre">Nombre <span>*</span></label>
+                <input id="cliente-nombre" name="nombre" type="text" maxlength="120" value="{{ cliente.nombre }}" required>
+            </div>
+            <div class="form-field">
+                <label for="cliente-telefono">Teléfono</label>
+                <input id="cliente-telefono" name="telefono" type="text" maxlength="50" value="{{ cliente.telefono or '' }}">
+            </div>
+            <div class="form-field">
+                <label for="cliente-rut">RUT</label>
+                <input id="cliente-rut" name="rut" type="text" maxlength="20" value="{{ cliente.rut or '' }}">
+            </div>
+            <div class="form-field">
+                <label for="cliente-email">Correo</label>
+                <input id="cliente-email" name="email" type="text" maxlength="150" value="{{ cliente.email or '' }}">
+            </div>
+            <div class="form-field form-field--wide">
+                <label for="cliente-notas">Notas</label>
+                <input id="cliente-notas" name="notas" type="text" maxlength="500" value="{{ cliente.notas or '' }}">
+            </div>
+            <div class="form-field form-field--wide">
+                <button type="submit" class="button button--primary">Guardar cambios</button>
+            </div>
+        </form>
+    </section>
+
+    <section class="invoices-panel">
+        <div class="invoices-panel__heading">
+            <div>
+                <h2>Compras</h2>
+                <p>Las anuladas se muestran, pero no suman.</p>
+            </div>
+        </div>
+
+        {% if ventas %}
+            <div class="invoices-table-wrapper">
+                <table class="invoices-table">
+                    <thead>
+                        <tr>
+                            <th>Boleta</th>
+                            <th>Fecha</th>
+                            <th>Productos</th>
+                            <th>Pago</th>
+                            <th>Total</th>
+                            <th>Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for venta in ventas %}
+                            <tr>
+                                <td>N° {{ venta.numero_boleta }}</td>
+                                <td>{{ venta.fecha }} {{ venta.hora }}</td>
+                                <td>
+                                    {% for linea in venta.lineas %}
+                                        {{ linea.cantidad }} × {{ linea.nombre }}{% if not loop.last %}, {% endif %}
+                                    {% endfor %}
+                                </td>
+                                <td>{{ nombres_pago[venta.metodo_pago] }}</td>
+                                <td><strong class="numero">{{ pesos(venta.total) }}</strong></td>
+                                <td>
+                                    <span class="invoice-status invoice-status--{{ 'anulada' if venta.estado == 'anulada' else 'pagada' }}">
+                                        {{ venta.estado | capitalize }}
+                                    </span>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="invoices-empty">
+                <h3>Sin compras todavía</h3>
+                <p>Elige a este cliente en Caja al cobrar.</p>
+            </div>
+        {% endif %}
+    </section>
+
+</section>
+{% endblock %}

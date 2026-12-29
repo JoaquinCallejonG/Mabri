@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+
+{% block title %}Usuarios | Mabri POS{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', path='css/facturas.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='css/facturas-extra.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="invoices-page">
+
+    <header class="invoices-header">
+        <div>
+            <p class="invoices-eyebrow">Perfiles</p>
+            <h1>Usuarios</h1>
+            <p>
+                El cajero vende, registra retiros, cierra la caja, anula ventas de su
+                turno, registra clientes, mueve mercadería entre bodegas e ingresa, corrige y
+                anula facturas de compra. El administrador puede hacer todo.
+            </p>
+        </div>
+    </header>
+
+    {% if mensaje %}<div class="page-alert page-alert--success">{{ mensaje }}</div>{% endif %}
+    {% if error %}<div class="page-alert page-alert--error">{{ error }}</div>{% endif %}
+
+    <section class="invoices-panel">
+        <div class="invoices-panel__heading">
+            <div>
+                <h2>Agregar usuario</h2>
+                <p>Con ese usuario y clave entra la persona a Mabri.</p>
+            </div>
+        </div>
+
+        <form method="post" action="/usuarios/crear" class="providers-form" style="margin: 0 24px 24px;" data-validar>
+            <div class="form-field">
+                <label for="usuario-nombre">Nombre <span>*</span></label>
+                <input id="usuario-nombre" name="nombre" type="text" maxlength="120" required>
+            </div>
+            <div class="form-field">
+                <label for="usuario-login">Usuario <span>*</span></label>
+                <input id="usuario-login" name="nombre_usuario" type="text" maxlength="50" autocomplete="off" required>
+            </div>
+            <div class="form-field">
+                <label for="usuario-clave">Clave, mínimo 8 letras <span>*</span></label>
+                <input id="usuario-clave" name="password" type="password" autocomplete="new-password" required>
+            </div>
+            <div class="form-field">
+                <label for="usuario-rol">Perfil <span>*</span></label>
+                <select id="usuario-rol" name="rol">
+                    {% for valor, nombre in roles.items() %}<option value="{{ valor }}">{{ nombre }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="form-field form-field--wide">
+                <button type="submit" class="button button--primary">+ Agregar usuario</button>
+            </div>
+        </form>
+    </section>
+
+    {% for persona in usuarios %}
+        <section class="invoices-panel">
+            <div class="invoices-panel__heading">
+                <div>
+                    <h2>{{ persona.nombre }}{% if persona.id == usuario.id %} (tú){% endif %}</h2>
+                    <p>Usuario: {{ persona.nombre_usuario }}{% if not persona.activo %} · No puede entrar{% endif %}</p>
+                </div>
+            </div>
+
+            <form method="post" action="/usuarios/{{ persona.id }}/editar" class="providers-form" style="margin: 0 24px 24px;">
+                <div class="form-field">
+                    <label for="rol-{{ persona.id }}">Perfil</label>
+                    <select id="rol-{{ persona.id }}" name="rol">
+                        {% if persona.rol not in roles %}<option value="">{{ persona.rol }}: elige un perfil</option>{% endif %}
+                        {% for valor, nombre in roles.items() %}
+                            <option value="{{ valor }}" {% if valor == persona.rol %}selected{% endif %}>{{ nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-field">
+                    <label for="clave-{{ persona.id }}">Clave nueva, si quieres cambiarla</label>
+                    <input id="clave-{{ persona.id }}" name="password" type="password" autocomplete="new-password">
+                </div>
+                <div class="form-field">
+                    <label>
+                        <input name="activo" type="checkbox" value="true" style="width: auto; min-height: 0;" {% if persona.activo %}checked{% endif %}>
+                        Puede entrar a Mabri
+                    </label>
+                </div>
+                <div class="form-field">
+                    <button type="submit" class="button button--secondary">Guardar</button>
+                </div>
+            </form>
+        </section>
+    {% endfor %}
+
+</section>
+{% endblock %}

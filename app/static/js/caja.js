@@ -117,7 +117,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const nuevaCantidad = cantidadActual + cantidad;
 
         if (nuevaCantidad > producto.stock) {
-            alert(
+            Avisos.mostrar(
                 `Solo hay ${producto.stock} unidades disponibles de ` +
                     `"${producto.nombre}".`
             );
@@ -139,7 +139,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (nuevaCantidad <= 0) {
             carrito.delete(String(productoId));
         } else if (nuevaCantidad > item.producto.stock) {
-            alert(`Solo hay ${item.producto.stock} unidades disponibles.`);
+            Avisos.mostrar(`Solo hay ${item.producto.stock} unidades disponibles.`);
             return;
         } else {
             item.cantidad = nuevaCantidad;
@@ -166,18 +166,16 @@ document.addEventListener("DOMContentLoaded", () => {
     // de cada fila, que siguen funcionando igual).
     // =====================================================
     //
-    // Se ignora mientras el foco está en un campo de dinero
-    // (monto_recibido, monto_inicial, monto_cierre) para no
-    // interferir si el cajero está escribiendo un valor ahí.
-
-    const CAMPOS_DINERO_IDS = ["monto_recibido", "monto_inicial", "monto_cierre"];
+    // Solo funciona desde el lector de códigos o sin ningún campo activo:
+    // si el cajero está escribiendo un monto o un motivo, no interfiere.
 
     document.addEventListener("keydown", (evento) => {
         if (evento.key !== "+" && evento.key !== "-") return;
 
-        const idCampoActivo = document.activeElement?.id || "";
+        const activo = document.activeElement;
 
-        if (CAMPOS_DINERO_IDS.includes(idCampoActivo)) return;
+        if (activo !== barcodeInput && activo?.matches("input:not([type='radio']), textarea, select")) return;
+        if (document.querySelector("dialog[open]")) return;
 
         if (!ultimoProductoAgregadoId) return;
         if (!carrito.has(String(ultimoProductoAgregadoId))) return;
@@ -221,7 +219,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const producto = buscarPorCodigoBarras(codigo);
 
             if (!producto) {
-                alert(`No se encontró ningún producto con el código ${codigo}.`);
+                Avisos.mostrar(`No se encontró ningún producto con el código ${codigo}.`);
             } else {
                 agregarProducto(producto.id, 1);
             }
@@ -313,7 +311,27 @@ document.addEventListener("DOMContentLoaded", () => {
         if (chargeButtonAmount) {
             chargeButtonAmount.textContent = formatearMonto(totales.total);
         }
+
+        actualizarVuelto();
     }
+
+    // Vuelto en vivo. En rojo si lo recibido todavía no alcanza.
+    function actualizarVuelto() {
+        const vuelto = document.querySelector("#monto-vuelto");
+        if (!vuelto || !montoRecibidoInput) return;
+
+        const { total } = calcularTotales();
+        const recibido = montoRecibidoInput.value;
+        const diferencia = Number(recibido) - total;
+        const falta = recibido !== "" && diferencia < 0;
+
+        vuelto.textContent = recibido === "" || total === 0
+            ? "$0"
+            : falta ? `Faltan ${formatearMonto(-diferencia)}` : formatearMonto(diferencia);
+        vuelto.classList.toggle("is-short", falta);
+    }
+
+    montoRecibidoInput?.addEventListener("input", actualizarVuelto);
 
 
     // =====================================================
@@ -340,13 +358,49 @@ document.addEventListener("DOMContentLoaded", () => {
     // justo antes de mandar el POST a /caja/ventas
     // =====================================================
 
+    function revisarPago() {
+        const metodo = document.querySelector("input[name='metodo_pago']:checked");
+        if (!metodo) return "Elige el método de pago.";
+        if (metodo.value !== "efectivo") {
+            // Lo escrito antes de cambiar de método no se envía.
+            montoRecibidoInput.value = "";
+            return null;
+        }
+
+        const { total } = calcularTotales();
+        const recibido = Number(montoRecibidoInput.value);
+        const invalido = montoRecibidoInput.value === "" || !Number.isInteger(recibido);
+
+        if (invalido || recibido < total || recibido > Number(saleForm.dataset.maxMonto)) {
+            montoRecibidoInput.focus();
+        }
+        if (invalido) return "Escribe cuánto dinero recibiste, en pesos enteros.";
+        if (recibido < total) {
+            return `Faltan ${formatearMonto(total - recibido)} para completar el pago.`;
+        }
+        if (recibido > Number(saleForm.dataset.maxMonto)) {
+            return "El monto recibido es demasiado alto. Revísalo.";
+        }
+        return null;
+    }
+
     if (saleForm) {
         saleForm.addEventListener("submit", (evento) => {
             if (carrito.size === 0) {
                 evento.preventDefault();
-                alert("Agrega al menos un producto antes de cobrar.");
+                Avisos.mostrar("Agrega al menos un producto antes de cobrar.");
                 return;
             }
+
+            const problema = revisarPago();
+            if (problema) {
+                evento.preventDefault();
+                Avisos.mostrar(problema);
+                return;
+            }
+
+            // Un doble clic no debe cobrar dos veces.
+            if (chargeButton) chargeButton.disabled = true;
 
             const items = Array.from(carrito.values()).map(
                 ({ producto, cantidad }) => ({
@@ -385,19 +439,95 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     });
 
+    // Diferencia en vivo: si no cuadra, el motivo pasa a ser obligatorio.
+    const contado = document.querySelector("#monto_cierre");
+    const cajaDiferencia = document.querySelector("[data-diferencia]");
+    const motivoDiferencia = document.querySelector("#observacion");
+
+    contado?.addEventListener("input", () => {
+        const vacio = contado.value === "";
+        const diferencia = Number(contado.value) - Number(contado.dataset.esperado);
+
+        cajaDiferencia.hidden = vacio;
+        cajaDiferencia.classList.toggle("is-negative", diferencia < 0);
+        cajaDiferencia.classList.toggle("is-positive", diferencia === 0);
+        cajaDiferencia.querySelector("strong").textContent =
+            diferencia === 0 ? "La caja cuadra"
+                : `${diferencia < 0 ? "Faltan" : "Sobran"} ${formatearMonto(Math.abs(diferencia))}`;
+
+        motivoDiferencia.required = !vacio && diferencia !== 0;
+        document.querySelector("[data-motivo-obligatorio]").hidden =
+            !motivoDiferencia.required;
+    });
+
 
     // =====================================================
-    // ANULAR VENTA (si la vista agrega un botón por venta en un
-    // futuro historial, reutiliza este helper — hoy no hay ninguna
-    // pantalla de historial, así que no se dispara automáticamente)
+    // RETIROS E INGRESOS
+    // =====================================================
+
+    const modalMovimiento = document.querySelector("#modal-movimiento");
+
+    document.querySelector("[data-abrir-movimiento]")?.addEventListener("click", () => {
+        modalMovimiento.showModal();
+        document.querySelector("#movimiento-monto").focus();
+    });
+
+    document.querySelectorAll("[data-cerrar-movimiento]").forEach((boton) => {
+        boton.addEventListener("click", () => modalMovimiento.close());
+    });
+
+    modalMovimiento?.querySelectorAll("input[name='tipo']").forEach((radio) => {
+        radio.addEventListener("change", () => {
+            const select = document.querySelector("#movimiento-categoria");
+            const opciones = [...select.options];
+
+            opciones.forEach((opcion) => {
+                opcion.hidden = opcion.disabled = opcion.dataset.tipo !== radio.value;
+            });
+            opciones.find((opcion) => !opcion.disabled).selected = true;
+        });
+    });
+
+    modalMovimiento?.querySelector("form").addEventListener("submit", (evento) => {
+        const monto = document.querySelector("#movimiento-monto");
+        const disponible = Number(monto.dataset.disponible);
+        const esRetiro = modalMovimiento.querySelector("input[value='RETIRO']").checked;
+
+        if (esRetiro && Number(monto.value) > disponible) {
+            evento.preventDefault();
+            Avisos.mostrar(`Solo hay ${formatearMonto(disponible)} en efectivo en la caja.`);
+            monto.focus();
+        }
+    });
+
+    // Un segundo clic no debe registrar el movimiento o el cierre dos veces.
+    document.querySelectorAll("dialog.modal form").forEach((form) => {
+        form.addEventListener("submit", (evento) => {
+            if (evento.defaultPrevented) return;
+            form.querySelector("button[type='submit']").disabled = true;
+        });
+    });
+
+
+    // =====================================================
+    // ANULAR VENTA (desde el historial del turno)
     // =====================================================
 
     document.querySelectorAll("[data-anular-venta]").forEach((boton) => {
-        boton.addEventListener("click", () => {
+        boton.addEventListener("click", async () => {
             const ventaId = boton.dataset.anularVenta;
-            const motivo = prompt("Motivo de la anulación (opcional):", "");
+            const motivo = await Avisos.confirmar({
+                titulo: `¿Anular la boleta N° ${boton.dataset.boleta}?`,
+                texto:
+                    "Los productos vuelven al inventario" +
+                    (boton.dataset.metodo === "efectivo"
+                        ? ` y salen ${boton.dataset.total} en efectivo de la caja.`
+                        : `. Recuerda devolver ${boton.dataset.total} por el mismo medio de pago.`),
+                boton: "Anular venta",
+                campo: "Motivo (opcional)",
+            });
 
-            if (motivo === null) return; // canceló el prompt
+            if (motivo === null) return; // canceló
 
             const form = document.createElement("form");
             form.method = "post";
@@ -514,6 +644,8 @@ document.addEventListener("DOMContentLoaded", () => {
         return {
             abrir(input) {
                 targetInput = input;
+                // Dentro de una ventana abierta, para que no quede tapada.
+                (input.closest("dialog") || document.body).append(overlay);
                 expresion = "";
                 actualizarDisplay();
                 overlay.hidden = false;

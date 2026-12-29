@@ -24,11 +24,11 @@ def main() -> None:
 
     try:
         # 1. Asegura un proveedor de prueba.
-        proveedor = ProveedorRepository.buscar_por_rut(db, "76.000.000-0")
+        proveedor = ProveedorRepository.buscar_por_rut(db, "76.086.428-5")
         if proveedor is None:
             proveedor = ProveedorService.crear_proveedor(
                 db,
-                rut="76.000.000-0",
+                rut="76.086.428-5",
                 nombre="Proveedor de prueba",
                 telefono="+56900000000",
             )

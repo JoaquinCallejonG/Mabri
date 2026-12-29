@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import ForeignKey, Integer, String, func
+from sqlalchemy import ForeignKey, Index, Integer, String, Text, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -21,6 +21,19 @@ class FacturaCompra(Base):
 
     __tablename__ = "facturas_compra"
 
+    # La "llave" de una factura: proveedor + número, sin puntos,
+    # espacios ni ceros a la izquierda. Las anuladas no cuentan, así se puede volver a ingresar
+    # una factura que se anuló por error.
+    __table_args__ = (
+        Index(
+            "uq_facturas_compra_proveedor_numero_vigente",
+            "proveedor_id",
+            text("ltrim(translate(numero_factura, '. ', ''), '0')"),
+            unique=True,
+            postgresql_where=text("estado <> 'anulada'"),
+        ),
+    )
+
     id: Mapped[int] = mapped_column(primary_key=True)
 
     proveedor_id: Mapped[int] = mapped_column(
@@ -35,16 +48,22 @@ class FacturaCompra(Base):
 
     monto_neto: Mapped[int] = mapped_column(Integer, nullable=False)
     iva: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # Lo que la factura cobra además de neto e IVA (flete, otros impuestos,
+    # redondeo) o descuenta, si es negativo. monto_total = neto + iva + ajuste.
+    ajuste: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     monto_total: Mapped[int] = mapped_column(Integer, nullable=False)
 
     # Se conserva la columna por compatibilidad con la tabla real, pero
     # deja de usarse como texto libre: el detalle real ahora vive en
     # FacturaDetalle. Queda nullable para no romper filas existentes.
-    item_factura: Mapped[str | None] = mapped_column(nullable=True)
+    item_factura: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     estado: Mapped[str] = mapped_column(String(30), nullable=False, default="pendiente")
     # pendiente | pagada | vencida | anulada
 
+    # PDF guardado, relativo a ARCHIVOS_DIR (ver ArchivoService).
     archivo_path: Mapped[str | None] = mapped_column(String(300), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
@@ -85,10 +104,9 @@ class FacturaDetalle(Base):
     costo_unitario: Mapped[int] = mapped_column(Integer, nullable=False)
     subtotal: Mapped[int] = mapped_column(Integer, nullable=False)
 
-    # Saldo del lote para costeo FIFO. Arranca igual a `cantidad` y
-    # solo baja cuando algo consume de este lote específico. Nunca
-    # sube, y no se toca al anular la factura completa (ahí se pone
-    # en 0 directamente — ver FacturaService.anular_factura).
+    # Saldo del lote para costeo FIFO: `cantidad` menos lo que ya salió.
+    # Al corregir la factura se mueve junto con `cantidad`; una línea
+    # quitada queda en 0 y no se muestra. Al anular, el saldo queda en 0.
     cantidad_disponible: Mapped[int] = mapped_column(Integer, nullable=False)
 
     def __repr__(self) -> str:
@@ -97,3 +115,17 @@ class FacturaDetalle(Base):
             f"producto_id={self.producto_id!r}, cantidad={self.cantidad!r}, "
             f"cantidad_disponible={self.cantidad_disponible!r})"
         )
+
+
+class FacturaCambio(Base):
+    """Quién hizo qué con una factura. No se edita ni se borra."""
+
+    __tablename__ = "factura_cambios"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    factura_id: Mapped[int] = mapped_column(
+        ForeignKey("facturas_compra.id"), nullable=False, index=True
+    )
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), nullable=False)
+    detalle: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
