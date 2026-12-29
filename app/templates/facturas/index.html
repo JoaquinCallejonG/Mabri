@@ -531,7 +531,7 @@ Facturas | Mabri POS
                         id="invoice-rut-empresa"
                         name="rut_empresa"
                         type="text"
-                        placeholder="76.123.456-7"
+                        placeholder="76.123.456-0"
                         required
                     >
                 </div>
@@ -809,7 +809,7 @@ Facturas | Mabri POS
 
             <div class="providers-modal__body">
 
-                <form method="post" action="/proveedores/crear" class="providers-form">
+                <form method="post" action="/proveedores/crear" class="providers-form" data-validar data-revisar-proveedor>
 
                     <div class="form-field">
                         <label for="provider-name">Nombre <span>*</span></label>
@@ -818,7 +818,7 @@ Facturas | Mabri POS
 
                     <div class="form-field">
                         <label for="provider-rut">RUT <span>*</span></label>
-                        <input id="provider-rut" name="rut" type="text" placeholder="76.123.456-7" required>
+                        <input id="provider-rut" name="rut" type="text" placeholder="76.123.456-0" required>
                     </div>
 
                     <div class="form-field">
@@ -835,6 +835,8 @@ Facturas | Mabri POS
                         <label for="provider-address">Dirección</label>
                         <input id="provider-address" name="direccion" type="text">
                     </div>
+
+                    <p class="aviso aviso--advertencia form-field--wide" role="alert" data-revision hidden></p>
 
                     <div class="form-field form-field--wide">
                         <button type="submit" class="button button--primary">
@@ -860,7 +862,9 @@ Facturas | Mabri POS
                                 <td>{{ proveedor.rut }}</td>
                                 <td>{{ proveedor.telefono or proveedor.email or "—" }}</td>
                                 <td>
-                                    <form method="post" action="/proveedores/{{ proveedor.id }}/eliminar">
+                                    <form method="post" action="/proveedores/{{ proveedor.id }}/eliminar"
+                                        data-confirmar="¿Desactivar a {{ proveedor.nombre }}?"
+                                        data-confirmar-boton="Desactivar">
                                         <button type="submit" class="table-action table-action--danger">
                                             Desactivar
                                         </button>
@@ -890,6 +894,7 @@ Facturas | Mabri POS
 
 
 {% block extra_js %}
+<script src="{{ url_for('static', path='js/proveedores.js') }}" defer></script>
 <script
     src="{{ url_for('static', path='js/facturas.js') }}"
     defer

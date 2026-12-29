@@ -55,10 +55,6 @@ def test_eliminar_solo_desactiva(db, crear_producto):
     assert producto.id not in {p.id for p in ProductoService.listar_activos(db)}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="M-03: editar un producto cambia el stock sin dejar movimiento",
-)
 def test_editar_producto_no_cambia_stock_sin_movimiento(
     db, cliente_autenticado, crear_producto
 ):
@@ -72,19 +68,84 @@ def test_editar_producto_no_cambia_stock_sin_movimiento(
         },
     )
     db.refresh(producto)
-    movimientos = db.scalars(select(MovimientoInventario)).all()
-    assert producto.stock == 10 or movimientos
+    assert producto.stock == 10
+    assert not db.scalars(select(MovimientoInventario)).all()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="M-04: sin código de barras el alta falla y culpa a un duplicado",
-)
 def test_producto_sin_codigo_no_se_informa_como_duplicado(cliente_autenticado):
     respuesta = cliente_autenticado.post(
         "/productos/crear", data={"nombre": "Pan a granel"}
     )
-    assert "Ya%20existe" not in respuesta.headers["location"]
+    assert "mensaje=Pan+a+granel+creado" in respuesta.headers["location"]
+
+
+def test_stock_inicial_deja_movimiento(db, usuario):
+    producto = ProductoService.crear_producto(
+        db, "Bebida", "TEST-INI", "Bebidas", 800, 35, stock=10, usuario_id=usuario.id
+    )
+    movimiento = db.scalars(select(MovimientoInventario)).one()
+    assert producto.stock == 10
+    assert (movimiento.tipo, movimiento.stock_anterior, movimiento.stock_nuevo) == (
+        "entrada", 0, 10,
+    )
+
+
+def test_varios_productos_sin_codigo_conviven(db):
+    for nombre in ("Pan", "Huevos"):
+        ProductoService.crear_producto(db, nombre, "  ", "", 100, 50)
+    productos = ProductoService.listar_activos(db)
+    assert [(p.nombre, p.codigo_barras) for p in productos] == [
+        ("Huevos", None), ("Pan", None),
+    ]
+
+
+def test_codigo_repetido_se_rechaza_y_dice_de_quien_es(db, crear_producto):
+    crear_producto(nombre="Leche", codigo_barras="780")
+    pan = crear_producto(nombre="Pan", codigo_barras="781")
+    with pytest.raises(ValueError, match="ya lo usa Leche"):
+        ProductoService.crear_producto(db, "Otra", " 780 ", "", 100, 50)
+    with pytest.raises(ValueError, match="ya lo usa Leche"):
+        ProductoService.modificar_producto(db, pan.id, codigo_barras="780")
+    assert pan.codigo_barras == "781"
+
+
+def test_desactivar_libera_el_codigo(db, crear_producto):
+    viejo = crear_producto(codigo_barras="780")
+    ProductoService.desactivar_producto(db, viejo.id)
+    nuevo = ProductoService.crear_producto(db, "Nuevo", "780", "", 100, 50)
+    assert nuevo.codigo_barras == "780"
+
+
+@pytest.mark.parametrize(
+    "datos",
+    [
+        {"nombre": "  "},
+        {"costo_unitario": -1},
+        {"costo_unitario": 7800000000001},
+        {"porcentaje_ganancia": -5},
+        {"porcentaje_ganancia": float("nan")},
+        {"stock": -1},
+        {"stock_minimo": -1},
+    ],
+)
+def test_producto_con_datos_absurdos_se_rechaza(db, usuario, datos):
+    base = dict(
+        nombre="Pan", codigo_barras="", categoria="", costo_unitario=100,
+        porcentaje_ganancia=50, usuario_id=usuario.id,
+    )
+    with pytest.raises(ValueError):
+        ProductoService.crear_producto(db, **{**base, **datos})
+    db.rollback()
+    assert ProductoService.listar_activos(db) == []
+
+
+def test_movimientos_conservan_el_nombre_de_un_producto_eliminado(
+    db, usuario, cliente_autenticado, crear_producto
+):
+    producto = crear_producto(nombre="Galletas viejas")
+    InventarioService.registrar_movimiento(db, producto.id, "salida", 1, usuario.id)
+    ProductoService.desactivar_producto(db, producto.id)
+    assert "Galletas viejas" in cliente_autenticado.get("/inventario").text
 
 
 def test_inventario_muestra_el_resultado(cliente_autenticado):

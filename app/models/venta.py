@@ -33,6 +33,13 @@ class Venta(Base):
         index=True,
     )
 
+    # Opcional: se vende igual sin elegir cliente.
+    cliente_id: Mapped[int | None] = mapped_column(
+        ForeignKey("clientes.id"),
+        nullable=True,
+        index=True,
+    )
+
     # Número correlativo de boleta. Usa una secuencia propia
     # (`boleta_numero_seq`), independiente del id interno, para poder
     # reiniciarla o llevarla por separado en el futuro sin tocar la

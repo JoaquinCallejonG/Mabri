@@ -18,7 +18,7 @@ Productos | Mabri POS
 
 {% set productos_lista = productos | default([]) %}
 {% set categorias_lista = categorias | default([]) %}
-{% set permisos = usuario.permisos | default([]) if usuario else [] %}
+{% set administra = usuario.rol == "administrador" %}
 
 
 <section class="products-page">
@@ -47,6 +47,7 @@ Productos | Mabri POS
         </div>
 
 
+        {% if administra %}
         <button
             type="button"
             class="button button--primary button--large"
@@ -65,6 +66,7 @@ Productos | Mabri POS
 
             Nuevo producto
         </button>
+        {% endif %}
 
     </header>
 
@@ -116,12 +118,7 @@ Productos | Mabri POS
             </span>
 
             <strong>
-                {{
-                    productos_lista
-                    | selectattr("stock", "greaterthan", 0)
-                    | list
-                    | length
-                }}
+                {{ resumen.productos - resumen.sin_stock }}
             </strong>
 
             <small>
@@ -138,12 +135,7 @@ Productos | Mabri POS
             </span>
 
             <strong>
-                {{
-                    productos_lista
-                    | selectattr("stock_bajo", "equalto", true)
-                    | list
-                    | length
-                }}
+                {{ resumen.stock_bajo }}
             </strong>
 
             <small>
@@ -160,12 +152,7 @@ Productos | Mabri POS
             </span>
 
             <strong>
-                {{
-                    productos_lista
-                    | selectattr("stock", "equalto", 0)
-                    | list
-                    | length
-                }}
+                {{ resumen.sin_stock }}
             </strong>
 
             <small>
@@ -260,7 +247,7 @@ Productos | Mabri POS
                 </h2>
 
                 <p>
-                    Selecciona un producto para modificarlo o eliminarlo.
+                    {{ "Selecciona un producto para modificarlo o eliminarlo." if administra else "Precios y existencias al día." }}
                 </p>
             </div>
 
@@ -288,7 +275,7 @@ Productos | Mabri POS
                         data-product-id="{{ producto.id }}"
                         data-product-name="{{ producto.nombre | lower }}"
                         data-product-category="{{ producto.categoria | default('Sin categoría') | lower }}"
-                        data-product-code="{{ producto.codigo_barras | default('') | lower }}"
+                        data-product-code="{{ (producto.codigo_barras or '') | lower }}"
                         data-product-stock="{{ producto.stock }}"
                         data-product-minimum="{{ producto.stock_minimo | default(0) }}"
                     >
@@ -325,13 +312,13 @@ Productos | Mabri POS
 
                             <div class="product-card__badges">
 
-                                {% if producto.stock == 0 %}
+                                {% if producto.estado_stock == "sin_stock" %}
 
                                     <span class="product-badge product-badge--danger">
                                         Sin stock
                                     </span>
 
-                                {% elif producto.stock <= producto.stock_minimo %}
+                                {% elif producto.estado_stock == "bajo" %}
 
                                     <span class="product-badge product-badge--warning">
                                         Stock bajo
@@ -362,7 +349,7 @@ Productos | Mabri POS
 
                             <p>
                                 Código:
-                                {{ producto.codigo_barras | default("Sin código") }}
+                                {{ producto.codigo_barras or "Sin código" }}
                             </p>
 
 
@@ -395,6 +382,7 @@ Productos | Mabri POS
                         </div>
 
 
+                        {% if administra %}
                         <div class="product-card__actions">
 
                             <button
@@ -403,13 +391,13 @@ Productos | Mabri POS
                                 data-open-edit-product
                                 data-id="{{ producto.id }}"
                                 data-name="{{ producto.nombre }}"
-                                data-code="{{ producto.codigo_barras | default('') }}"
+                                data-code="{{ producto.codigo_barras or '' }}"
                                 data-category="{{ producto.categoria | default('') }}"
                                 data-cost="{{ producto.costo_unitario | default(0) }}"
                                 data-margin="{{ producto.porcentaje_ganancia | default(0) }}"
                                 data-stock="{{ producto.stock }}"
                                 data-minimum="{{ producto.stock_minimo | default(0) }}"
-                                data-description="{{ producto.descripcion | default('') }}"
+                                data-description="{{ producto.descripcion or '' }}"
                             >
                                 <svg
                                     viewBox="0 0 24 24"
@@ -449,6 +437,7 @@ Productos | Mabri POS
                             </button>
 
                         </div>
+                        {% endif %}
 
                     </article>
 
@@ -498,6 +487,7 @@ Productos | Mabri POS
                     Ingresa el primer producto del catálogo.
                 </p>
 
+                {% if administra %}
                 <button
                     type="button"
                     class="button button--primary"
@@ -505,6 +495,7 @@ Productos | Mabri POS
                 >
                     Agregar producto
                 </button>
+                {% endif %}
 
             </div>
 
@@ -525,6 +516,7 @@ Productos | Mabri POS
         <form
             method="post"
             action="/productos/crear"
+            data-validar
             class="product-modal__dialog"
         >
 
@@ -595,20 +587,15 @@ Productos | Mabri POS
                         Categoría
                     </label>
 
-                    <select
+                    <input
                         id="create-category"
                         name="categoria"
+                        type="text"
+                        list="categorias-existentes"
+                        maxlength="80"
+                        placeholder="Elige una o escribe una nueva"
+                        autocomplete="off"
                     >
-                        <option value="">
-                            Sin categoría
-                        </option>
-
-                        {% for categoria in categorias_lista %}
-                            <option value="{{ categoria }}">
-                                {{ categoria }}
-                            </option>
-                        {% endfor %}
-                    </select>
 
                 </div>
 
@@ -772,6 +759,7 @@ Productos | Mabri POS
             action=""
             class="product-modal__dialog"
             id="edit-product-form"
+            data-validar
         >
 
             <div class="product-modal__header">
@@ -848,20 +836,15 @@ Productos | Mabri POS
                         Categoría
                     </label>
 
-                    <select
+                    <input
                         id="edit-category"
                         name="categoria"
+                        type="text"
+                        list="categorias-existentes"
+                        maxlength="80"
+                        placeholder="Elige una o escribe una nueva"
+                        autocomplete="off"
                     >
-                        <option value="">
-                            Sin categoría
-                        </option>
-
-                        {% for categoria in categorias_lista %}
-                            <option value="{{ categoria }}">
-                                {{ categoria }}
-                            </option>
-                        {% endfor %}
-                    </select>
 
                 </div>
 
@@ -933,18 +916,13 @@ Productos | Mabri POS
 
                 <div class="form-field">
 
-                    <label for="edit-stock">
-                        Stock actual <span>*</span>
-                    </label>
+                    <span>Stock actual</span>
 
-                    <input
-                        id="edit-stock"
-                        name="stock"
-                        type="number"
-                        min="0"
-                        step="1"
-                        required
-                    >
+                    <p class="product-stock-note">
+                        <strong id="edit-stock">0</strong> unidades.
+                        Se cambia en <a href="/inventario">Inventario</a>, para
+                        que quede registrado.
+                    </p>
 
                 </div>
 
@@ -1051,7 +1029,7 @@ Productos | Mabri POS
                 </p>
 
                 <p class="delete-confirmation__warning">
-                    Esta acción no se podrá deshacer.
+                    Dejará de aparecer en Caja. Sus ventas y compras se conservan.
                 </p>
 
             </div>
@@ -1086,6 +1064,12 @@ Productos | Mabri POS
         </form>
 
     </dialog>
+
+    <datalist id="categorias-existentes">
+        {% for categoria in categorias_lista %}
+            <option value="{{ categoria }}"></option>
+        {% endfor %}
+    </datalist>
 
 </section>
 

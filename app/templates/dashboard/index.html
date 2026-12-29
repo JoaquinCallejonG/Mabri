@@ -18,9 +18,15 @@ Dashboard | Mabri POS
 
 {% set caja_actual = caja | default(None) %}
 {% set resumen = resumen_dia | default({}) %}
-{% set pagos = metodos_pago | default({}) %}
-{% set total_pagos = total_metodos_pago | default(0) %}
-{% set stock_bajo = productos_stock_bajo | default([]) %}
+{% set pagos = resumen.medios_de_pago if resumen.cantidad_ventas else {} %}
+{% set total_pagos = resumen.total_ventas %}
+{% set stock_bajo = stock.por_reponer %}
+{% set nombres_pago = {
+    "efectivo": "Efectivo",
+    "debito": "Débito",
+    "credito": "Crédito",
+    "transferencia": "Transferencia",
+} %}
 {% set ventas = ventas_recientes | default([]) %}
 
 <main class="dashboard-page">
@@ -147,7 +153,7 @@ Dashboard | Mabri POS
                     </h2>
 
                     <p>
-                        Apertura a las
+                        Apertura el {{ caja_actual.fecha_apertura }} a las
                         {{ caja_actual.hora_apertura | default("Sin información") }}
                         por
                         {{ caja_actual.usuario_nombre | default("Usuario") }}.
@@ -192,6 +198,16 @@ Dashboard | Mabri POS
                     </strong>
                 </div>
 
+                <div>
+                    <span>Efectivo en caja</span>
+
+                    <strong>
+                        ${{ "{:,.0f}".format(
+                            caja_actual.efectivo_esperado
+                        ).replace(",", ".") }}
+                    </strong>
+                </div>
+
                 <a
                     href="/caja"
                     class="button button--secondary"
@@ -213,6 +229,35 @@ Dashboard | Mabri POS
         </div>
 
     </section>
+
+
+    <!-- =====================================================
+         AVISOS
+    ====================================================== -->
+
+    {% if avisos %}
+        <section class="dashboard-section">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Necesita tu atención</h2>
+                    <p>Cada aviso desaparece solo cuando se resuelve.</p>
+                </div>
+            </div>
+
+            <ul class="lista-avisos">
+                {% for aviso in avisos %}
+                    <li class="lista-avisos__item lista-avisos__item--{{ aviso.nivel }}">
+                        <a href="{{ aviso.enlace }}">
+                            <strong>{{ aviso.titulo }}</strong>
+                            <span>{{ aviso.detalle }}</span>
+                        </a>
+                    </li>
+                {% endfor %}
+            </ul>
+
+        </section>
+    {% endif %}
 
 
     <!-- =====================================================
@@ -264,7 +309,7 @@ Dashboard | Mabri POS
                 </strong>
 
                 <small>
-                    Ventas acumuladas durante la jornada.
+                    Promedio por venta: ${{ "{:,.0f}".format(resumen.ticket_promedio).replace(",", ".") }}
                 </small>
 
             </article>
@@ -293,7 +338,7 @@ Dashboard | Mabri POS
                 </strong>
 
                 <small>
-                    Operaciones completadas durante el día.
+                    Completadas hoy, sin anuladas.
                 </small>
 
             </article>
@@ -324,7 +369,7 @@ Dashboard | Mabri POS
                 </strong>
 
                 <small>
-                    Unidades descontadas del inventario.
+                    Unidades vendidas hoy, sin anuladas.
                 </small>
 
             </article>
@@ -357,7 +402,7 @@ Dashboard | Mabri POS
                 </strong>
 
                 <small>
-                    Productos bajo su existencia mínima.
+                    {{ stock.stock_bajo }} con stock bajo y {{ stock.sin_stock }} sin stock.
                 </small>
 
             </article>
@@ -463,7 +508,7 @@ Dashboard | Mabri POS
             </a>
 
 
-            <a href="/ventas" class="quick-action">
+            <a href="/clientes" class="quick-action">
 
                 <div class="quick-action__icon">
                     <svg
@@ -473,17 +518,20 @@ Dashboard | Mabri POS
                         stroke-width="2"
                         aria-hidden="true"
                     >
-                        <path d="M6 2h12v20l-6-3-6 3z"></path>
+                        <circle cx="12" cy="8" r="4"></circle>
+                        <path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"></path>
                     </svg>
                 </div>
 
                 <div>
-                    <strong>Ventas</strong>
-                    <span>Consultar el historial</span>
+                    <strong>Clientes</strong>
+                    <span>Ver sus compras</span>
                 </div>
 
                 <span class="quick-action__arrow">→</span>
             </a>
+
+
 
         </div>
 
@@ -546,7 +594,7 @@ Dashboard | Mabri POS
                                     ></span>
 
                                     <span>
-                                        {{ metodo | capitalize }}
+                                        {{ nombres_pago[metodo] }}
                                     </span>
                                 </div>
 
@@ -559,9 +607,7 @@ Dashboard | Mabri POS
                             </div>
 
                             <div class="payment-item__progress">
-                                <span
-                                    style="width: {{ porcentaje | round(1) }}%;"
-                                ></span>
+                                <span data-width="{{ porcentaje | round(1) }}"></span>
                             </div>
 
                             <small>
@@ -600,10 +646,10 @@ Dashboard | Mabri POS
             <div class="section-heading section-heading--compact">
 
                 <div>
-                    <h2>Productos con stock bajo</h2>
+                    <h2>Productos por reponer</h2>
 
                     <p>
-                        Productos que requieren reposición.
+                        Agotados o en su mínimo. Primero los más urgentes.
                     </p>
                 </div>
 
@@ -618,7 +664,7 @@ Dashboard | Mabri POS
 
                 <div class="low-stock-list">
 
-                    {% for producto in stock_bajo %}
+                    {% for producto in stock_bajo[:6] %}
 
                         <div class="low-stock-item">
 
@@ -676,7 +722,7 @@ Dashboard | Mabri POS
                     <h3>Inventario en buen estado</h3>
 
                     <p>
-                        No existen productos con stock bajo.
+                        No hay productos por reponer.
                     </p>
 
                 </div>
@@ -700,12 +746,12 @@ Dashboard | Mabri POS
                 <h2>Ventas recientes</h2>
 
                 <p>
-                    Últimas operaciones registradas.
+                    Últimas de hoy. Las anuladas no suman.
                 </p>
             </div>
 
-            <a href="/ventas" class="text-link">
-                Ver todas
+            <a href="/caja" class="text-link">
+                Ver turno en Caja
             </a>
 
         </div>
@@ -733,7 +779,10 @@ Dashboard | Mabri POS
 
                             <tr>
                                 <td>
-                                    {{ venta.numero | default("#" ~ venta.id) }}
+                                    N° {{ venta.numero_boleta }}
+                                    {% if venta.estado == "anulada" %}
+                                        <span class="badge badge--neutral">Anulada</span>
+                                    {% endif %}
                                 </td>
 
                                 <td>
@@ -741,12 +790,12 @@ Dashboard | Mabri POS
                                 </td>
 
                                 <td>
-                                    {{ venta.cantidad_productos | default(0) }}
+                                    {{ venta.lineas | sum(attribute="cantidad") }}
                                 </td>
 
                                 <td>
                                     <span class="badge badge--neutral">
-                                        {{ venta.metodo_pago }}
+                                        {{ nombres_pago[venta.metodo_pago] }}
                                     </span>
                                 </td>
 
@@ -773,7 +822,7 @@ Dashboard | Mabri POS
 
                 <div>✓</div>
 
-                <h3>No hay ventas registradas</h3>
+                <h3>Hoy no hay ventas registradas</h3>
 
                 <p>
                     Las nuevas ventas aparecerán en este listado.

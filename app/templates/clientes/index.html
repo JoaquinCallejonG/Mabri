@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+
+{% block title %}Clientes | Mabri POS{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', path='css/facturas.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='css/facturas-extra.css') }}">
+{% endblock %}
+
+{% macro pesos(monto) -%}${{ "{:,.0f}".format(monto).replace(",", ".") }}{%- endmacro %}
+
+{% block content %}
+<section class="invoices-page">
+
+    <header class="invoices-header">
+        <div>
+            <p class="invoices-eyebrow">Ventas</p>
+            <h1>Clientes</h1>
+            <p>Regístralos si quieres ver qué compran. En Caja, elegir cliente es opcional.</p>
+        </div>
+    </header>
+
+    {% if mensaje %}<div class="page-alert page-alert--success">{{ mensaje }}</div>{% endif %}
+    {% if error %}<div class="page-alert page-alert--error">{{ error }}</div>{% endif %}
+
+    <section class="invoice-stats">
+        <article class="invoice-stat">
+            <span>Clientes activos</span>
+            <strong>{{ resumen.activos }}</strong>
+            <small>Disponibles en Caja</small>
+        </article>
+        <article class="invoice-stat">
+            <span>Compras con cliente</span>
+            <strong>{{ resumen.compras }}</strong>
+            <small>Sin anuladas</small>
+        </article>
+        <article class="invoice-stat invoice-stat--highlight">
+            <span>Total comprado</span>
+            <strong>{{ pesos(resumen.total) }}</strong>
+            <small>Solo ventas donde se eligió cliente</small>
+        </article>
+    </section>
+
+    <section class="invoices-panel">
+        <div class="invoices-panel__heading">
+            <div>
+                <h2>Agregar cliente</h2>
+                <p>Solo el nombre es obligatorio.</p>
+            </div>
+        </div>
+
+        <form method="post" action="/clientes/crear" class="providers-form" style="margin: 0 24px 24px;" data-validar>
+            <div class="form-field">
+                <label for="cliente-nombre">Nombre <span>*</span></label>
+                <input id="cliente-nombre" name="nombre" type="text" maxlength="120" required>
+            </div>
+            <div class="form-field">
+                <label for="cliente-telefono">Teléfono</label>
+                <input id="cliente-telefono" name="telefono" type="text" maxlength="50">
+            </div>
+            <div class="form-field">
+                <label for="cliente-rut">RUT</label>
+                <input id="cliente-rut" name="rut" type="text" maxlength="20">
+            </div>
+            <div class="form-field">
+                <label for="cliente-email">Correo</label>
+                <input id="cliente-email" name="email" type="text" maxlength="150">
+            </div>
+            <div class="form-field form-field--wide">
+                <button type="submit" class="button button--primary">+ Agregar cliente</button>
+            </div>
+        </form>
+    </section>
+
+    <section class="invoices-panel">
+        <div class="invoices-panel__heading">
+            <div>
+                <h2>Listado</h2>
+                <p>Busca por nombre, RUT o teléfono.</p>
+            </div>
+            <div class="form-field">
+                <input type="search" placeholder="Buscar cliente" aria-label="Buscar cliente" data-buscar-cliente>
+            </div>
+        </div>
+
+        {% if clientes %}
+            <div class="invoices-table-wrapper">
+                <table class="invoices-table">
+                    <thead>
+                        <tr>
+                            <th>Cliente</th>
+                            <th>Contacto</th>
+                            <th>Compras</th>
+                            <th>Total comprado</th>
+                            <th>Última compra</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for fila in clientes %}
+                            {% set cliente = fila.cliente %}
+                            <tr data-cliente="{{ cliente.nombre }} {{ cliente.rut or '' }} {{ cliente.telefono or '' }}">
+                                <td>
+                                    <strong>{{ cliente.nombre }}</strong>
+                                    <small>{{ cliente.rut or "Sin RUT" }}{% if not cliente.activo %} · Desactivado{% endif %}</small>
+                                </td>
+                                <td>{{ cliente.telefono or cliente.email or "—" }}</td>
+                                <td>{{ fila.compras }}</td>
+                                <td><strong>{{ pesos(fila.total) }}</strong></td>
+                                <td>{{ fila.ultima.strftime("%d/%m/%Y") if fila.ultima else "Sin compras" }}</td>
+                                <td>
+                                    <div class="table-actions">
+                                        <a href="/clientes/{{ cliente.id }}" class="table-action">Ver ficha</a>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="invoices-empty" data-sin-resultados hidden>
+                <h3>Ningún cliente coincide</h3>
+            </div>
+        {% else %}
+            <div class="invoices-empty">
+                <h3>Aún no hay clientes</h3>
+                <p>Puedes vender igual sin registrar a nadie.</p>
+            </div>
+        {% endif %}
+    </section>
+
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', path='js/clientes.js') }}" defer></script>
+{% endblock %}

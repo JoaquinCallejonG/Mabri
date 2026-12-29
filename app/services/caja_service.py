@@ -1,8 +1,7 @@
-from datetime import date, datetime
-
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.fechas import ahora, hoy
 from app.models.caja import CajaMovimiento, CajaSesion
 from app.repositories.caja_repository import (
     CajaMovimientoRepository,
@@ -168,7 +167,7 @@ class CajaService:
             tipo_movimiento=tipo,
             origen=categoria,
             monto=-monto if tipo == "RETIRO" else monto,
-            fecha=date.today(),
+            fecha=hoy(),
             descripcion=descripcion[:255],
             usuario_id=usuario_id,
         )
@@ -227,7 +226,7 @@ class CajaService:
         sesion.observacion = observacion
         sesion.estado = "cerrada"
         sesion.usuario_cierre_id = usuario_id
-        sesion.fecha_cierre = datetime.now()
+        sesion.fecha_cierre = ahora()
 
         CajaSesionRepository.guardar(db, sesion)
 

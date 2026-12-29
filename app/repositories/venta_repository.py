@@ -1,4 +1,6 @@
-from sqlalchemy import select
+from datetime import datetime
+
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.producto import Producto
@@ -92,3 +94,80 @@ class VentaRepository:
         sentencia = sentencia.order_by(Venta.fecha_venta.desc(), Venta.id.desc())
 
         return list(db.scalars(sentencia).all())
+
+    @staticmethod
+    def listar_por_cliente(db: Session, cliente_id: int) -> list[Venta]:
+        sentencia = (
+            select(Venta)
+            .where(Venta.cliente_id == cliente_id)
+            .order_by(Venta.fecha_venta.desc(), Venta.id.desc())
+        )
+
+        return list(db.scalars(sentencia).all())
+
+    @staticmethod
+    def listar_ultimas(
+        db: Session, desde: datetime, hasta: datetime, limite: int
+    ) -> list[Venta]:
+        sentencia = (
+            select(Venta)
+            .where(Venta.fecha_venta >= desde, Venta.fecha_venta < hasta)
+            .order_by(Venta.fecha_venta.desc(), Venta.id.desc())
+            .limit(limite)
+        )
+
+        return list(db.scalars(sentencia).all())
+
+    @staticmethod
+    def sumar_por_medio_de_pago(
+        db: Session, desde: datetime, hasta: datetime
+    ) -> dict[str, tuple[int, int]]:
+        """{medio: (cantidad de ventas, total)}, sin anuladas."""
+        sentencia = (
+            select(Venta.metodo_pago, func.count(Venta.id), func.sum(Venta.total))
+            .where(
+                Venta.estado == "completada",
+                Venta.fecha_venta >= desde,
+                Venta.fecha_venta < hasta,
+            )
+            .group_by(Venta.metodo_pago)
+        )
+
+        return {
+            medio: (cantidad, int(total))
+            for medio, cantidad, total in db.execute(sentencia)
+        }
+
+    @staticmethod
+    def contar_unidades(db: Session, desde: datetime, hasta: datetime) -> int:
+        """Unidades vendidas en el período, sin anuladas."""
+        sentencia = (
+            select(func.coalesce(func.sum(VentaDetalle.cantidad), 0))
+            .join(Venta, Venta.id == VentaDetalle.venta_id)
+            .where(
+                Venta.estado == "completada",
+                Venta.fecha_venta >= desde,
+                Venta.fecha_venta < hasta,
+            )
+        )
+
+        return int(db.scalar(sentencia))
+
+    @staticmethod
+    def resumir_por_cliente(db: Session) -> dict[int, dict]:
+        """Compras de cada cliente, sin anuladas."""
+        sentencia = (
+            select(
+                Venta.cliente_id,
+                func.count(Venta.id),
+                func.sum(Venta.total),
+                func.max(Venta.fecha_venta),
+            )
+            .where(Venta.cliente_id.is_not(None), Venta.estado == "completada")
+            .group_by(Venta.cliente_id)
+        )
+
+        return {
+            cliente_id: {"compras": cantidad, "total": int(total), "ultima": ultima}
+            for cliente_id, cantidad, total, ultima in db.execute(sentencia)
+        }

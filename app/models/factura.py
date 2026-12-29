@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import ForeignKey, Index, Integer, String, func, text
+from sqlalchemy import ForeignKey, Index, Integer, String, Text, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -53,7 +53,7 @@ class FacturaCompra(Base):
     # Se conserva la columna por compatibilidad con la tabla real, pero
     # deja de usarse como texto libre: el detalle real ahora vive en
     # FacturaDetalle. Queda nullable para no romper filas existentes.
-    item_factura: Mapped[str | None] = mapped_column(nullable=True)
+    item_factura: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     estado: Mapped[str] = mapped_column(String(30), nullable=False, default="pendiente")
     # pendiente | pagada | vencida | anulada

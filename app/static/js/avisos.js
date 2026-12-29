@@ -5,6 +5,7 @@
  *   Avisos.mostrar("Solo quedan 3 unidades.");            // advertencia
  *   Avisos.mostrar("Venta registrada.", "exito");         // exito | error
  *   const r = await Avisos.confirmar({ titulo, texto, boton, campo });
+ *   // `peligro: false` pinta el botón de verde: guardar, no borrar.
  *   // r es null si se canceló; si no, el texto de `campo` ("" sin campo).
  *
  * Un <form data-confirmar="¿Seguro?"> pide confirmación antes de enviarse, y
@@ -55,7 +56,7 @@ window.Avisos = (() => {
         if (DURACION[tipo]) setTimeout(() => aviso.remove(), DURACION[tipo]);
     }
 
-    function confirmar({ titulo, texto = "", boton = "Confirmar", campo = null }) {
+    function confirmar({ titulo, texto = "", boton = "Confirmar", campo = null, peligro = true }) {
         return new Promise((resolver) => {
             const ventana = crear("dialog", "confirmacion");
             const form = crear("form");
@@ -78,6 +79,7 @@ window.Avisos = (() => {
             cancelar.addEventListener("click", () => ventana.close());
             const aceptar = crear("button", "confirmacion__aceptar", boton);
             aceptar.value = "si";
+            aceptar.classList.toggle("confirmacion__aceptar--seguro", !peligro);
             acciones.append(cancelar, aceptar);
             form.append(acciones);
 

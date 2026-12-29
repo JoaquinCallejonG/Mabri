@@ -1,12 +1,14 @@
 import json
 import logging
-from urllib.parse import urlencode
 
-from fastapi import APIRouter, Form, Request, status
+from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.core.dependencies import DatabaseSession, UsuarioActual
+from app.core.respuestas import volver
+from app.repositories.usuario_repository import UsuarioRepository
 from app.services.caja_service import CATEGORIAS, MAX_MONTO, CajaService, pesos
+from app.services.cliente_service import ClienteService
 from app.services.producto_service import ProductoService
 from app.services.venta_service import VentaService
 from app.templates_config import templates
@@ -21,11 +23,7 @@ MAX_BOLETA = 2_147_483_647
 
 
 def _volver(**aviso: str) -> RedirectResponse:
-    """Vuelve a Caja con un aviso. urlencode cuida los signos como # & y +."""
-    return RedirectResponse(
-        url=f"/caja?{urlencode(aviso)}",
-        status_code=status.HTTP_303_SEE_OTHER,
-    )
+    return volver("/caja", **aviso)
 
 
 def _rechazar(db, accion: str, error: ValueError) -> RedirectResponse:
@@ -82,7 +80,9 @@ def ver_caja(
             "fecha_apertura": sesion.fecha_apertura.strftime("%d/%m/%Y"),
             "hora_apertura": sesion.fecha_apertura.strftime("%H:%M"),
             "monto_inicial": sesion.monto_inicial,
-            "usuario_nombre": usuario_actual.nombre,
+            "usuario_nombre": UsuarioRepository.buscar_por_id(
+                db, sesion.usuario_apertura_id
+            ).nombre,
             "cantidad_ventas": resumen_turno.get("cantidad_ventas", 0),
             "total_ventas": resumen_turno.get("total_ventas", 0),
         }
@@ -93,7 +93,7 @@ def ver_caja(
         request=request,
         name="caja/index.html",
         context={
-            "usuario": {"nombre": usuario_actual.nombre},
+            "usuario": usuario_actual,
             "caja": caja,
             "resumen_turno": resumen_turno,
             "ventas_turno": ventas_turno,
@@ -103,6 +103,7 @@ def ver_caja(
             "categorias": CATEGORIAS,
             "max_monto": MAX_MONTO,
             "productos": productos,
+            "clientes": ClienteService.listar_activos(db),
             "mensaje": request.query_params.get("mensaje"),
             "error": error,
         },
@@ -137,6 +138,7 @@ def registrar_venta(
     descuento: int = Form(0),
     metodo_pago: str = Form(...),
     monto_recibido: int | None = Form(None),
+    cliente_id: int | None = Form(None),
 ):
     try:
         items = json.loads(productos_json)
@@ -151,6 +153,7 @@ def registrar_venta(
             usuario_id=usuario_actual.id,
             descuento=descuento,
             monto_recibido=monto_recibido,
+            cliente_id=cliente_id,
         )
     except ValueError as error:
         return _rechazar(db, "registrar la venta", error)
@@ -175,6 +178,7 @@ def anular_venta(
             venta_id=venta_id,
             usuario_id=usuario_actual.id,
             motivo=motivo or None,
+            solo_turno_actual=usuario_actual.rol != "administrador",
         )
     except ValueError as error:
         return _rechazar(db, f"anular la venta #{venta_id}", error)

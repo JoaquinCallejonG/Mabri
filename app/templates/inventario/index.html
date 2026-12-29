@@ -51,6 +51,7 @@ Inventario | Mabri POS
         </div>
 
 
+        {% if usuario.rol == "administrador" %}
         <button
             type="button"
             class="button button--primary button--large"
@@ -59,6 +60,7 @@ Inventario | Mabri POS
             <span class="button__icon">+</span>
             Registrar movimiento
         </button>
+        {% endif %}
 
     </header>
 
@@ -183,7 +185,7 @@ Inventario | Mabri POS
                         data-inventory-product
                         data-search="
                             {{ producto.nombre }}
-                            {{ producto.codigo_barras }}
+                            {{ producto.codigo_barras or "" }}
                         "
                         data-stock="{{ producto.stock }}"
                         data-minimum="{{ producto.stock_minimo }}"
@@ -205,7 +207,7 @@ Inventario | Mabri POS
                             </h3>
 
                             <small>
-                                {{ producto.codigo_barras }}
+                                {{ producto.codigo_barras or "Sin código" }}
                             </small>
 
                         </div>
@@ -230,13 +232,13 @@ Inventario | Mabri POS
 
                         <div>
 
-                            {% if producto.stock == 0 %}
+                            {% if producto.estado_stock == "sin_stock" %}
 
                                 <span class="stock-status stock-status--empty">
                                     Sin stock
                                 </span>
 
-                            {% elif producto.stock <= producto.stock_minimo %}
+                            {% elif producto.estado_stock == "bajo" %}
 
                                 <span class="stock-status stock-status--low">
                                     Stock bajo

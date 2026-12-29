@@ -1,9 +1,11 @@
 import logging
 
-from fastapi import APIRouter, Form, Request, status
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import APIRouter, Form, Request
+from fastapi.responses import HTMLResponse
 
-from app.core.dependencies import DatabaseSession, UsuarioActual
+from app.core.dependencies import DatabaseSession, SoloAdministrador, UsuarioActual
+from app.core.respuestas import volver
+from app.repositories.producto_repository import ProductoRepository
 from app.repositories.usuario_repository import UsuarioRepository
 from app.services.inventario_service import InventarioService
 from app.services.producto_service import ProductoService
@@ -32,6 +34,7 @@ def _construir_producto_dict(producto) -> dict:
         "categoria": producto.categoria,
         "stock": producto.stock,
         "stock_minimo": producto.stock_minimo,
+        "estado_stock": InventarioService.estado_stock(producto),
     }
 
 
@@ -72,9 +75,11 @@ def mostrar_inventario(
 ):
     productos_orm = ProductoService.listar_activos(db)
     productos = [_construir_producto_dict(p) for p in productos_orm]
-    productos_por_id = {p.id: p for p in productos_orm}
 
     movimientos_orm = InventarioService.listar_movimientos(db, limite=20)
+    productos_por_id = ProductoRepository.por_ids(
+        db, [m.producto_id for m in movimientos_orm]
+    )
 
     usuarios_ids = {m.usuario_id for m in movimientos_orm}
     usuarios_por_id = {
@@ -87,22 +92,13 @@ def mostrar_inventario(
         for m in movimientos_orm
     ]
 
-    resumen = {
-        "productos": len(productos),
-        "unidades": sum(p["stock"] for p in productos),
-        "stock_bajo": sum(
-            1
-            for p in productos
-            if 0 < p["stock"] <= p["stock_minimo"]
-        ),
-        "sin_stock": sum(1 for p in productos if p["stock"] == 0),
-    }
+    resumen = InventarioService.resumir_stock(productos_orm)
 
     return templates.TemplateResponse(
         request=request,
         name="inventario/index.html",
         context={
-            "usuario": {"nombre": usuario_actual.nombre},
+            "usuario": usuario_actual,
             "productos": productos,
             "movimientos": movimientos,
             "resumen": resumen,
@@ -116,7 +112,7 @@ def mostrar_inventario(
 def crear_movimiento(
     request: Request,
     db: DatabaseSession,
-    usuario_actual: UsuarioActual,
+    usuario_actual: SoloAdministrador,
     producto_id: int = Form(...),
     tipo: str = Form(...),
     cantidad: int = Form(...),
@@ -153,12 +149,6 @@ def crear_movimiento(
         db.rollback()
         logger.warning("No se pudo registrar el movimiento: %s", error)
 
-        return RedirectResponse(
-            url=f"/inventario?error={error}",
-            status_code=status.HTTP_303_SEE_OTHER,
-        )
+        return volver("/inventario", error=str(error))
 
-    return RedirectResponse(
-        url="/inventario?mensaje=Movimiento registrado correctamente.",
-        status_code=status.HTTP_303_SEE_OTHER,
-    )
+    return volver("/inventario", mensaje="Movimiento registrado correctamente.")

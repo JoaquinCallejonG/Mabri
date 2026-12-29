@@ -235,3 +235,10 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* Un enlace con aspecto de botón queda centrado igual que los botones. */
+a.table-action {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+}

@@ -47,11 +47,12 @@ Caja | Mabri POS
                             a {{ pesos(linea.precio_unitario) }}
                         </li>
                     {% endfor %}
+                    {% if venta.cliente %}<li>Cliente: {{ venta.cliente }}</li>{% endif %}
                 </ul>
             </details>
         </td>
         <td>{{ nombres_pago.get(venta.metodo_pago, venta.metodo_pago) }}</td>
-        <td class="is-money">{% if venta.costo is none %}Sin dato{% else %}{{ pesos(venta.costo) }}{% endif %}</td>
+        {% if usuario.rol == "administrador" %}<td class="is-money">{% if venta.costo is none %}Sin dato{% else %}{{ pesos(venta.costo) }}{% endif %}</td>{% endif %}
         <td class="is-money"><strong>{{ pesos(venta.total) }}</strong></td>
         <td>
             {% if venta.estado == "anulada" %}
@@ -843,6 +844,21 @@ Caja | Mabri POS
                 </div>
 
 
+                {% if clientes %}
+                    <div class="form-field sale-customer">
+                        <label for="cliente_id">Cliente (opcional)</label>
+                        <select id="cliente_id" name="cliente_id">
+                            <option value="">Sin cliente</option>
+                            {% for cliente in clientes %}
+                                <option value="{{ cliente.id }}">
+                                    {{ cliente.nombre }}{% if cliente.rut %} · {{ cliente.rut }}{% endif %}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                {% endif %}
+
+
                 <button
                     type="submit"
                     class="charge-button"
@@ -906,7 +922,7 @@ Caja | Mabri POS
                                 <th>Boleta</th>
                                 <th>Productos</th>
                                 <th>Pago</th>
-                                <th class="is-money">Costo</th>
+                                {% if usuario.rol == "administrador" %}<th class="is-money">Costo</th>{% endif %}
                                 <th class="is-money">Total</th>
                                 <th></th>
                             </tr>

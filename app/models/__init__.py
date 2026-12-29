@@ -1,4 +1,5 @@
 from app.models.usuario import Usuario
+from app.models.cliente import Cliente
 from app.models.producto import Producto
 from app.models.inventario import MovimientoInventario
 from app.models.venta import Venta, VentaConsumo, VentaDetalle
@@ -8,6 +9,7 @@ from app.models.factura import FacturaCompra, FacturaDetalle
 
 __all__ = [
     "Usuario",
+    "Cliente",
     "Producto",
     "MovimientoInventario",
     "Venta",

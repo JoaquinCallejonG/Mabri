@@ -97,14 +97,27 @@ Proveedores | Mabri POS
 
 
         <article class="invoice-stat">
-            <span>Con compras registradas</span>
+            <span>Por revisar</span>
 
             <strong>
-                {{ resumen_proveedores.get("con_compras", 0) }}
+                {{ resumen_proveedores.por_revisar }}
             </strong>
 
             <small>
-                Al menos una factura
+                Les falta algún dato
+            </small>
+        </article>
+
+
+        <article class="invoice-stat">
+            <span>Por pagar</span>
+
+            <strong>
+                ${{ "{:,.0f}".format(resumen_proveedores.por_pagar).replace(",", ".") }}
+            </strong>
+
+            <small>
+                Facturas pendientes
             </small>
         </article>
 
@@ -119,7 +132,7 @@ Proveedores | Mabri POS
             </strong>
 
             <small>
-                Suma de facturas no anuladas
+                Sin anuladas, igual que en Facturas
             </small>
         </article>
 
@@ -135,11 +148,11 @@ Proveedores | Mabri POS
         <div class="invoices-panel__heading">
             <div>
                 <h2>Agregar proveedor</h2>
-                <p>Queda disponible de inmediato al registrar una factura.</p>
+                <p>Antes de guardar, Mabri revisa el RUT, los repetidos y lo que falte.</p>
             </div>
         </div>
 
-        <form method="post" action="/proveedores/crear" class="providers-form" style="margin: 0 24px 24px;">
+        <form method="post" action="/proveedores/crear" class="providers-form" data-validar data-revisar-proveedor style="margin: 0 24px 24px;">
 
             <input type="hidden" name="origen" value="/proveedores">
 
@@ -150,7 +163,7 @@ Proveedores | Mabri POS
 
             <div class="form-field">
                 <label for="new-provider-rut">RUT <span>*</span></label>
-                <input id="new-provider-rut" name="rut" type="text" placeholder="76.123.456-7" required>
+                <input id="new-provider-rut" name="rut" type="text" placeholder="76.123.456-0" required>
             </div>
 
             <div class="form-field">
@@ -167,6 +180,8 @@ Proveedores | Mabri POS
                 <label for="new-provider-address">Dirección</label>
                 <input id="new-provider-address" name="direccion" type="text">
             </div>
+
+            <p class="aviso aviso--advertencia form-field--wide" role="alert" data-revision hidden></p>
 
             <div class="form-field form-field--wide">
                 <button type="submit" class="button button--primary">
@@ -193,7 +208,7 @@ Proveedores | Mabri POS
                 </h2>
 
                 <p>
-                    Click en "Ver detalle" para el historial completo de compras.
+                    Entra a cada uno para completar sus datos y ver sus compras.
                 </p>
             </div>
 
@@ -217,6 +232,7 @@ Proveedores | Mabri POS
                             <th>Facturas</th>
                             <th>Total comprado</th>
                             <th>Última compra</th>
+                            <th>Revisión</th>
                             <th>Acciones</th>
                         </tr>
                     </thead>
@@ -261,19 +277,32 @@ Proveedores | Mabri POS
                                 </td>
 
                                 <td>
+                                    {% if proveedor.por_revisar %}
+                                        <span class="invoice-status invoice-status--pendiente">
+                                            {{ proveedor.por_revisar | join(" · ") }}
+                                        </span>
+                                    {% else %}
+                                        <span class="invoice-status invoice-status--pagada">Completo</span>
+                                    {% endif %}
+                                </td>
+
+                                <td>
                                     <div class="table-actions">
 
                                         <a
                                             href="/proveedores/{{ proveedor.id }}"
                                             class="table-action"
                                         >
-                                            Ver detalle
+                                            {{ "Revisar" if proveedor.por_revisar else "Ver detalle" }}
                                         </a>
 
                                         <form
                                             method="post"
                                             action="/proveedores/{{ proveedor.id }}/eliminar"
                                             class="table-action-form"
+                                            data-confirmar="¿Desactivar a {{ proveedor.nombre }}?"
+                                            data-confirmar-texto="Podrás seguir viendo su historial, pero no aparecerá al registrar nuevas facturas."
+                                            data-confirmar-boton="Desactivar"
                                         >
                                             <input type="hidden" name="origen" value="/proveedores">
                                             <button type="submit" class="table-action table-action--danger">
@@ -310,6 +339,58 @@ Proveedores | Mabri POS
 
     </section>
 
+
+    {% if desactivados %}
+        <section class="invoices-panel">
+
+            <div class="invoices-panel__heading">
+                <div>
+                    <h2>Desactivados</h2>
+                    <p>No aparecen al registrar facturas. Sus compras siguen sumando.</p>
+                </div>
+            </div>
+
+            <div class="invoices-table-wrapper">
+                <table class="invoices-table">
+                    <thead>
+                        <tr>
+                            <th>Proveedor</th>
+                            <th>Facturas</th>
+                            <th>Total comprado</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for proveedor in desactivados %}
+                            <tr>
+                                <td>
+                                    <strong>{{ proveedor.nombre }}</strong>
+                                    <small>{{ proveedor.rut }}</small>
+                                </td>
+                                <td>{{ proveedor.cantidad_facturas }}</td>
+                                <td>${{ "{:,.0f}".format(proveedor.total_comprado).replace(",", ".") }}</td>
+                                <td>
+                                    <div class="table-actions">
+                                        <a href="/proveedores/{{ proveedor.id }}" class="table-action">Ver detalle</a>
+                                        <form method="post" action="/proveedores/{{ proveedor.id }}/reactivar" class="table-action-form">
+                                            <button type="submit" class="table-action">Reactivar</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+        </section>
+    {% endif %}
+
 </section>
 
+{% endblock %}
+
+
+{% block extra_js %}
+<script src="{{ url_for('static', path='js/proveedores.js') }}" defer></script>
 {% endblock %}

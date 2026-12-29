@@ -2,44 +2,52 @@
 
 import pytest
 
+from app.services.producto_service import ProductoService
 from tests.conftest import CLAVE
 
+PANTALLAS = [
+    "/dashboard",
+    "/caja",
+    "/productos",
+    "/inventario",
+    "/clientes",
+    "/facturas",
+    "/proveedores",
+    "/usuarios",
+]
 
-@pytest.mark.parametrize("ruta", ["/caja", "/inventario", "/facturas", "/proveedores"])
+
+@pytest.mark.parametrize("ruta", PANTALLAS + ["/avisos"])
 def test_pantalla_exige_sesion(cliente, ruta):
     respuesta = cliente.get(ruta)
     assert respuesta.status_code == 303
     assert respuesta.headers["location"] == "/auth/login"
 
 
-@pytest.mark.xfail(
-    strict=True, reason="M-02: la pantalla se abre sin iniciar sesión"
-)
-@pytest.mark.parametrize("ruta", ["/dashboard", "/productos"])
-def test_pantalla_que_hoy_no_exige_sesion(cliente, ruta):
-    assert cliente.get(ruta).status_code == 303
-
-
-@pytest.mark.xfail(
-    strict=True, reason="M-02: se puede desactivar un producto sin sesión"
-)
-def test_eliminar_producto_exige_sesion(db, cliente, crear_producto):
-    producto = crear_producto()
-    cliente.post(f"/productos/{producto.id}/eliminar")
-    db.refresh(producto)
-    assert producto.activo
-
-
 @pytest.mark.parametrize(
-    "ruta", [
-        "/dashboard",
-        "/productos",
-        "/facturas",
-        "/proveedores",
-        "/inventario",
-        "/caja",
+    ("accion", "datos"),
+    [
+        ("crear", {"nombre": "Intruso"}),
+        ("{id}/editar", {"nombre": "Intruso"}),
+        ("{id}/eliminar", {}),
     ],
 )
+def test_sin_sesion_no_se_toca_un_producto(db, cliente, crear_producto, accion, datos):
+    producto = crear_producto(nombre="Pan")
+    respuesta = cliente.post(f"/productos/{accion.format(id=producto.id)}", data=datos)
+    assert respuesta.headers["location"] == "/auth/login"
+    productos = ProductoService.listar_activos(db)
+    assert [p.nombre for p in productos] == ["Pan"]
+
+
+def test_se_muestra_el_nombre_de_quien_entro(cliente_autenticado):
+    for ruta in ("/dashboard", "/productos"):
+        pagina = cliente_autenticado.get(ruta).text
+        assert "Dueña de prueba" in pagina
+        assert "Joaquín" not in pagina
+
+
+@pytest.mark.parametrize("ruta", PANTALLAS)
 def test_pantallas_cargan_con_sesion(
     cliente_autenticado, crear_producto, ruta
 ):

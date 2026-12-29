@@ -15,7 +15,7 @@ from app.services.proveedor_service import ProveedorService
 
 @pytest.fixture
 def proveedor(db):
-    return ProveedorService.crear_proveedor(db, "76.123.456-7", "Distribuidora")
+    return ProveedorService.crear_proveedor(db, "76.123.456-0", "Distribuidora")
 
 
 def comprar(db, usuario, proveedor, lineas, **extra):
@@ -112,8 +112,8 @@ def test_lotes_salen_del_mas_antiguo_al_mas_nuevo(
 
 
 def test_rut_de_proveedor_no_se_repite(db, proveedor):
-    with pytest.raises(ValueError, match="Ya existe"):
-        ProveedorService.crear_proveedor(db, "76.123.456-7", "Otra")
+    with pytest.raises(ValueError, match="ya está registrado"):
+        ProveedorService.crear_proveedor(db, "76.123.456-0", "Otra")
 
 
 def test_factura_desde_el_formulario(
@@ -169,7 +169,7 @@ def test_otro_proveedor_puede_usar_el_mismo_numero(
     db, usuario, proveedor, crear_producto
 ):
     producto = crear_producto(stock=0)
-    otro = ProveedorService.crear_proveedor(db, "77.000.000-0", "Otra")
+    otro = ProveedorService.crear_proveedor(db, "12.345.678-5", "Otra")
     comprar(db, usuario, proveedor, [(producto, 5, 1000)])
     comprar(db, usuario, otro, [(producto, 2, 1000)])
     assert producto.stock == 7
@@ -287,10 +287,6 @@ def test_total_facturado_no_cuenta_anuladas(
     assert contexto["resumen"]["total_facturado"] == 0
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="M-19: al desactivar un proveedor sus facturas pierden el nombre",
-)
 def test_factura_conserva_nombre_de_proveedor_desactivado(
     db, usuario, cliente_autenticado, proveedor, crear_producto
 ):

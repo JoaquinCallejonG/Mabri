@@ -77,14 +77,27 @@ def db():
 @pytest.fixture
 def usuario(db):
     usuario = Usuario(
-        nombre="Cajera de prueba",
-        nombre_usuario="cajera_prueba",
+        nombre="Dueña de prueba",
+        nombre_usuario="admin_prueba",
         password_hash=crear_password_hash(CLAVE),
-        rol="cajero",
+        rol="administrador",
     )
     db.add(usuario)
     db.commit()
     return usuario
+
+
+@pytest.fixture
+def cajero(db):
+    cajero = Usuario(
+        nombre="Cajero de prueba",
+        nombre_usuario="cajero_prueba",
+        password_hash=crear_password_hash(CLAVE),
+        rol="cajero",
+    )
+    db.add(cajero)
+    db.commit()
+    return cajero
 
 
 @pytest.fixture
@@ -133,6 +146,16 @@ def cliente_autenticado(cliente, usuario):
     respuesta = cliente.post(
         "/auth/login",
         data={"identificador": usuario.nombre_usuario, "password": CLAVE},
+    )
+    assert respuesta.status_code == 303
+    return cliente
+
+
+@pytest.fixture
+def cliente_cajero(cliente, cajero):
+    respuesta = cliente.post(
+        "/auth/login",
+        data={"identificador": cajero.nombre_usuario, "password": CLAVE},
     )
     assert respuesta.status_code == 303
     return cliente

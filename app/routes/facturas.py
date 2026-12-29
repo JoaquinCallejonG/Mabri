@@ -1,12 +1,14 @@
 import json
 import logging
 from datetime import datetime
-from urllib.parse import quote
 
-from fastapi import APIRouter, Form, Request, status
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi import APIRouter, Form, Request
+from fastapi.responses import HTMLResponse, JSONResponse
 
-from app.core.dependencies import DatabaseSession, UsuarioActual
+from app.core.dependencies import DatabaseSession, SoloAdministrador
+from app.core.respuestas import volver
+from app.repositories.factura_repository import FacturaRepository
+from app.repositories.producto_repository import ProductoRepository
 from app.repositories.proveedor_repository import ProveedorRepository
 from app.services.factura_service import (
     MAX_CANTIDAD,
@@ -66,17 +68,18 @@ def _construir_producto_dict(producto) -> dict:
 def mostrar_facturas(
     request: Request,
     db: DatabaseSession,
-    usuario_actual: UsuarioActual,
+    usuario_actual: SoloAdministrador,
 ):
     facturas_orm = FacturaService.listar_todas(db)
 
-    proveedores_orm = ProveedorRepository.listar_activos(db)
-    proveedores_por_id = {p.id: p for p in proveedores_orm}
+    # Los desactivados conservan su nombre en las facturas, pero no se
+    # ofrecen al registrar una nueva.
+    proveedores_por_id = {p.id: p for p in ProveedorRepository.listar_todos(db)}
+    proveedores_orm = [
+        p for p in proveedores_por_id.values() if p.estado == "activo"
+    ]
 
-    cantidad_lineas = {
-        factura.id: len(FacturaService.obtener_con_detalle(db, factura.id)[1])
-        for factura in facturas_orm
-    }
+    cantidad_lineas = FacturaRepository.contar_lineas(db)
 
     facturas = [
         _construir_factura_dict(f, proveedores_por_id, cantidad_lineas) for f in facturas_orm
@@ -91,7 +94,7 @@ def mostrar_facturas(
         request=request,
         name="facturas/index.html",
         context={
-            "usuario": {"nombre": usuario_actual.nombre},
+            "usuario": usuario_actual,
             "facturas": facturas,
             "resumen": resumen,
             "limites": {
@@ -100,7 +103,8 @@ def mostrar_facturas(
                 "total": MAX_TOTAL,
             },
             "proveedores": proveedores_orm,
-            "productos_json": json.dumps(productos),
+            # "<" escapado: un nombre no puede cerrar la etiqueta <script>.
+            "productos_json": json.dumps(productos).replace("<", "\\u003c"),
             "mensaje": request.query_params.get("mensaje"),
             "error": request.query_params.get("error"),
         },
@@ -110,7 +114,7 @@ def mostrar_facturas(
 @router.get("/duplicada")
 def consultar_duplicada(
     db: DatabaseSession,
-    usuario_actual: UsuarioActual,
+    usuario_actual: SoloAdministrador,
     proveedor_id: int,
     numero_factura: str,
 ):
@@ -129,7 +133,7 @@ def consultar_duplicada(
 def obtener_detalle_factura(
     request: Request,
     db: DatabaseSession,
-    usuario_actual: UsuarioActual,
+    usuario_actual: SoloAdministrador,
     factura_id: int,
 ):
     """
@@ -141,7 +145,7 @@ def obtener_detalle_factura(
     if factura is None:
         return JSONResponse(status_code=404, content={"error": "Factura no encontrada."})
 
-    productos_orm = {p.id: p for p in ProductoService.listar_activos(db)}
+    productos_orm = ProductoRepository.por_ids(db, [d.producto_id for d in detalles])
     proveedor = ProveedorRepository.obtener_por_id(db, factura.proveedor_id)
 
     return {
@@ -173,7 +177,7 @@ def obtener_detalle_factura(
 def crear_factura(
     request: Request,
     db: DatabaseSession,
-    usuario_actual: UsuarioActual,
+    usuario_actual: SoloAdministrador,
     proveedor_id: int = Form(...),
     numero_factura: str = Form(...),
     rut_empresa: str = Form(...),
@@ -198,14 +202,11 @@ def crear_factura(
         )
     except (ValueError, json.JSONDecodeError, TypeError) as error:
         logger.warning("No se pudo registrar la factura: %s", error)
-        return RedirectResponse(
-            url="/facturas?error=" + quote(f"No se pudo registrar la factura: {error}"),
-            status_code=status.HTTP_303_SEE_OTHER,
-        )
+        return volver("/facturas", error=f"No se pudo registrar la factura: {error}")
 
-    return RedirectResponse(
-        url="/facturas?mensaje=Factura registrada correctamente. El stock de sus líneas ya se sumó al inventario.",
-        status_code=status.HTTP_303_SEE_OTHER,
+    return volver(
+        "/facturas",
+        mensaje="Factura registrada correctamente. El stock de sus líneas ya se sumó al inventario.",
     )
 
 
@@ -213,20 +214,17 @@ def crear_factura(
 def anular_factura(
     request: Request,
     db: DatabaseSession,
-    usuario_actual: UsuarioActual,
+    usuario_actual: SoloAdministrador,
     factura_id: int,
 ):
     try:
         FacturaService.anular_factura(db, factura_id, usuario_actual.id)
     except ValueError as error:
-        return RedirectResponse(
-            url=f"/facturas?error={error}",
-            status_code=status.HTTP_303_SEE_OTHER,
-        )
+        return volver("/facturas", error=str(error))
 
-    return RedirectResponse(
-        url="/facturas?mensaje=Factura anulada. Se revirtió el stock que había ingresado.",
-        status_code=status.HTTP_303_SEE_OTHER,
+    return volver(
+        "/facturas",
+        mensaje="Factura anulada. Se revirtió el stock que había ingresado.",
     )
 
 
@@ -234,18 +232,16 @@ def anular_factura(
 def marcar_pagada(
     request: Request,
     db: DatabaseSession,
-    usuario_actual: UsuarioActual,
+    usuario_actual: SoloAdministrador,
     factura_id: int,
 ):
     try:
         FacturaService.marcar_pagada(db, factura_id)
     except ValueError as error:
-        return RedirectResponse(
-            url=f"/facturas?error={error}",
-            status_code=status.HTTP_303_SEE_OTHER,
-        )
+        return volver("/facturas", error=str(error))
 
-    return RedirectResponse(
-        url="/facturas?mensaje=Factura marcada como pagada.",
-        status_code=status.HTTP_303_SEE_OTHER,
+    return volver(
+        "/facturas",
+        mensaje="Factura marcada como pagada. Si la pagaste con efectivo de la "
+        "caja, registra también el retiro en Caja.",
     )

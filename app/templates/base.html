@@ -98,6 +98,19 @@
                 </a>
 
                 <a
+                    href="/clientes"
+                    class="app-nav-link {% if current_path.startswith('/clientes') %}app-nav-link--active{% endif %}"
+                    {% if current_path.startswith('/clientes') %}aria-current="page"{% endif %}
+                >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <circle cx="12" cy="8" r="4"></circle>
+                        <path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"></path>
+                    </svg>
+                    <span>Clientes</span>
+                </a>
+
+                {% if usuario and usuario.rol == "administrador" %}
+                <a
                     href="/facturas"
                     class="app-nav-link {% if current_path.startswith('/facturas') %}app-nav-link--active{% endif %}"
                     {% if current_path.startswith('/facturas') %}aria-current="page"{% endif %}
@@ -124,18 +137,40 @@
                     </svg>
                     <span>Proveedores</span>
                 </a>
+                {% endif %}
 
             </nav>
 
             {% if usuario %}
                 <div class="app-user">
+                    <button
+                        type="button"
+                        class="app-bell"
+                        aria-label="Avisos"
+                        aria-expanded="false"
+                        aria-controls="panel-avisos"
+                        data-campana
+                    >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7"></path>
+                            <path d="M10 20a2 2 0 0 0 4 0"></path>
+                        </svg>
+                        <span class="app-bell__count" data-campana-cuenta hidden></span>
+                    </button>
+
                     <div class="app-user__avatar">
                         {{ usuario.nombre[:1] | upper }}
                     </div>
 
                     <div class="app-user__information">
                         <strong>{{ usuario.nombre }}</strong>
-                        <small>Sesión activa</small>
+                        <small>
+                            {% if usuario.rol == "administrador" %}
+                                Administrador · <a href="/usuarios">Usuarios</a>
+                            {% else %}
+                                Cajero
+                            {% endif %}
+                        </small>
                     </div>
 
                     <form method="post" action="/auth/logout">
@@ -151,6 +186,11 @@
             {% endif %}
 
         </div>
+
+        <section class="panel-avisos" id="panel-avisos" aria-label="Avisos" hidden>
+            <h2>Avisos</h2>
+            <ul data-lista-avisos></ul>
+        </section>
     </header>
 
     <main class="page-container">
@@ -160,6 +200,7 @@
 {% endblock %}
 
 <script src="{{ url_for('static', path='js/avisos.js') }}" defer></script>
+<script src="{{ url_for('static', path='js/campana.js') }}" defer></script>
 <script src="{{ url_for('static', path='js/dashboard.js') }}" defer></script>
 {% block extra_js %}{% endblock %}
 </body>

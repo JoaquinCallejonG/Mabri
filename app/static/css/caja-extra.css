@@ -381,3 +381,7 @@
 .empty-sale[hidden] {
     display: none;
 }
+
+.sale-customer {
+    margin: 16px 20px;
+}

@@ -1,7 +1,6 @@
-from datetime import date
-
 from sqlalchemy.orm import Session
 
+from app.core.fechas import hoy
 from app.models.caja import CajaMovimiento
 from app.models.factura import FacturaDetalle
 from app.models.venta import Venta, VentaConsumo, VentaDetalle
@@ -9,6 +8,7 @@ from app.repositories.caja_repository import (
     CajaMovimientoRepository,
     CajaSesionRepository,
 )
+from app.repositories.cliente_repository import ClienteRepository
 from app.repositories.producto_repository import ProductoRepository
 from app.repositories.venta_repository import VentaRepository
 from app.services.caja_service import CajaService, validar_tope
@@ -28,6 +28,7 @@ class VentaService:
         usuario_id: int,
         descuento: int = 0,
         monto_recibido: int | None = None,
+        cliente_id: int | None = None,
     ) -> Venta:
         # 1. Validar caja abierta. Queda reservada hasta el commit, para que
         #    nadie cierre el turno a mitad de la venta.
@@ -38,6 +39,12 @@ class VentaService:
         # 2. Validar forma de pago
         if metodo_pago not in METODOS_PAGO_VALIDOS:
             raise ValueError(f"Método de pago inválido: {metodo_pago!r}.")
+
+        # El cliente es opcional; si viene, debe existir y estar activo.
+        if cliente_id is not None:
+            cliente = ClienteRepository.obtener_por_id(db, cliente_id)
+            if cliente is None or not cliente.activo:
+                raise ValueError("El cliente elegido no existe o está desactivado.")
 
         # 3. Validar carrito
         if not items:
@@ -111,6 +118,7 @@ class VentaService:
         venta = Venta(
             usuario_id=usuario_id,
             caja_sesion_id=sesion.id,
+            cliente_id=cliente_id,
             subtotal=subtotal,
             descuento=descuento,
             total=total,
@@ -161,7 +169,7 @@ class VentaService:
             origen="venta",
             referencia_id=venta.id,
             monto=total,
-            fecha=date.today(),
+            fecha=hoy(),
             descripcion=f"Venta #{venta.id} — {metodo_pago}",
             usuario_id=usuario_id,
         )
@@ -183,6 +191,7 @@ class VentaService:
         venta_id: int,
         usuario_id: int,
         motivo: str | None = None,
+        solo_turno_actual: bool = False,
     ) -> Venta:
         """
         Anula una venta ya completada: revierte el stock de cada línea
@@ -203,6 +212,12 @@ class VentaService:
 
         if venta is None:
             raise ValueError("Venta no encontrada.")
+
+        if solo_turno_actual and venta.caja_sesion_id != sesion.id:
+            raise ValueError(
+                f"La boleta N° {venta.numero_boleta} es de otro turno. "
+                "Solo un administrador puede anularla."
+            )
 
         if venta.estado != "completada":
             raise ValueError(
@@ -252,7 +267,7 @@ class VentaService:
             origen="venta",
             referencia_id=venta.id,
             monto=-venta.total,
-            fecha=date.today(),
+            fecha=hoy(),
             descripcion=descripcion,
             usuario_id=usuario_id,
         )
@@ -281,6 +296,12 @@ class VentaService:
         )
 
     @staticmethod
+    def listar_de_cliente(db: Session, cliente_id: int) -> list[dict]:
+        return VentaService._con_lineas(
+            db, VentaRepository.listar_por_cliente(db, cliente_id)
+        )
+
+    @staticmethod
     def buscar_boleta(db: Session, numero_boleta: int) -> dict | None:
         """Una venta de cualquier turno, por su número de boleta."""
         venta = VentaRepository.obtener_por_boleta(db, numero_boleta)
@@ -301,6 +322,10 @@ class VentaService:
                 }
             )
 
+        clientes = ClienteRepository.por_ids(
+            db, {venta.cliente_id for venta in ventas if venta.cliente_id}
+        )
+
         filas = []
         for venta in ventas:
             lineas = lineas_por_venta[venta.id]
@@ -312,6 +337,9 @@ class VentaService:
                     "fecha": venta.fecha_venta.strftime("%d/%m/%Y"),
                     "hora": venta.fecha_venta.strftime("%H:%M"),
                     "metodo_pago": venta.metodo_pago,
+                    "cliente": (
+                        clientes[venta.cliente_id].nombre if venta.cliente_id else ""
+                    ),
                     "total": venta.total,
                     "estado": venta.estado,
                     "lineas": lineas,

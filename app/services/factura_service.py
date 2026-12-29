@@ -91,6 +91,10 @@ class FacturaService:
         proveedor = ProveedorRepository.obtener_por_id(db, proveedor_id)
         if proveedor is None:
             raise ValueError("Proveedor no encontrado.")
+        if proveedor.estado != "activo":
+            raise ValueError(
+                f"{proveedor.nombre} está desactivado. Reactívalo en Proveedores."
+            )
 
         numero_factura = FacturaService.normalizar_numero(numero_factura)
         duplicada = FacturaRepository.buscar_vigente(db, proveedor_id, numero_factura)
@@ -132,8 +136,8 @@ class FacturaService:
                 )
 
             producto = ProductoRepository.obtener_por_id(db, producto_id)
-            if producto is None:
-                raise ValueError(f"Producto #{producto_id} no encontrado.")
+            if producto is None or not producto.activo:
+                raise ValueError(f"Producto #{producto_id} no existe o está desactivado.")
 
             subtotal = cantidad * costo_unitario
             monto_neto += subtotal

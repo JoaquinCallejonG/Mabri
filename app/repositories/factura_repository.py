@@ -1,3 +1,5 @@
+from datetime import date
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -82,6 +84,54 @@ class FacturaRepository:
             "pendientes",
         )
         return dict(zip(claves, map(int, fila)))
+
+    @staticmethod
+    def contar_lineas(db: Session) -> dict[int, int]:
+        """{factura_id: cantidad de líneas}"""
+        sentencia = select(
+            FacturaDetalle.factura_id, func.count(FacturaDetalle.id)
+        ).group_by(FacturaDetalle.factura_id)
+        return dict(tuple(fila) for fila in db.execute(sentencia))
+
+    @staticmethod
+    def listar_pendientes_hasta(db: Session, limite: date) -> list[FacturaCompra]:
+        """Sin pagar y con vencimiento hasta `limite`, incluidas las vencidas."""
+        sentencia = (
+            select(FacturaCompra)
+            .where(
+                FacturaCompra.estado == "pendiente",
+                FacturaCompra.fecha_vencimiento <= limite,
+            )
+            .order_by(FacturaCompra.fecha_vencimiento)
+        )
+        return list(db.scalars(sentencia).all())
+
+    @staticmethod
+    def ultimo_costo_con_iva(db: Session) -> dict[int, int]:
+        """
+        {producto_id: costo unitario de su última compra vigente}. Suma el IVA
+        de esa factura, porque el precio de venta también lo incluye.
+        """
+        sentencia = (
+            select(
+                FacturaDetalle.producto_id,
+                FacturaDetalle.costo_unitario,
+                FacturaCompra.monto_neto,
+                FacturaCompra.monto_total,
+            )
+            .join(FacturaCompra, FacturaCompra.id == FacturaDetalle.factura_id)
+            .where(FacturaCompra.estado != "anulada")
+            .distinct(FacturaDetalle.producto_id)
+            .order_by(
+                FacturaDetalle.producto_id,
+                FacturaCompra.fecha_emision.desc(),
+                FacturaDetalle.id.desc(),
+            )
+        )
+        return {
+            producto_id: round(costo * total / neto) if neto else costo
+            for producto_id, costo, neto, total in db.execute(sentencia)
+        }
 
     @staticmethod
     def listar_detalles(db: Session, factura_id: int) -> list[FacturaDetalle]:

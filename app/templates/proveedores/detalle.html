@@ -73,13 +73,13 @@
         <article class="invoice-stat">
             <span>Facturas</span>
             <strong>{{ resumen_proveedor.get("cantidad_facturas", 0) }}</strong>
-            <small>Registradas con este proveedor</small>
+            <small>Vigentes{% if resumen_proveedor.anuladas %}, más {{ resumen_proveedor.anuladas }} anuladas{% endif %}</small>
         </article>
 
         <article class="invoice-stat">
             <span>Pendientes</span>
             <strong>{{ resumen_proveedor.get("pendientes", 0) }}</strong>
-            <small>Sin marcar como pagadas</small>
+            <small>${{ "{:,.0f}".format(resumen_proveedor.por_pagar).replace(",", ".") }} por pagar</small>
         </article>
 
         <article class="invoice-stat">
@@ -110,7 +110,11 @@
         <div class="invoices-panel__heading">
             <div>
                 <h2>Datos del proveedor</h2>
-                <p>Los cambios se guardan de inmediato.</p>
+                {% if por_revisar %}
+                    <p>Por revisar: {{ por_revisar | join(" · ") }}.</p>
+                {% else %}
+                    <p>Datos completos.</p>
+                {% endif %}
             </div>
         </div>
 
@@ -118,6 +122,8 @@
             method="post"
             action="/proveedores/{{ proveedor.id }}/editar"
             class="providers-form"
+            data-validar
+            data-revisar-proveedor="{{ proveedor.id }}"
             style="margin: 0 24px 24px;"
         >
 
@@ -152,6 +158,8 @@
                 <label for="edit-provider-description">Notas</label>
                 <input id="edit-provider-description" name="descripcion" type="text" value="{{ proveedor.descripcion or '' }}">
             </div>
+
+            <p class="aviso aviso--advertencia form-field--wide" role="alert" data-revision hidden></p>
 
             <div class="form-field form-field--wide">
                 <button type="submit" class="button button--primary">
@@ -191,6 +199,7 @@
                         <tr>
                             <th>Factura</th>
                             <th>Emisión</th>
+                            <th>Vence</th>
                             <th>Neto</th>
                             <th>IVA</th>
                             <th>Total</th>
@@ -207,6 +216,8 @@
                                 <td>Nº {{ factura.numero_factura }}</td>
 
                                 <td>{{ factura.fecha_emision }}</td>
+
+                                <td>{{ factura.fecha_vencimiento or "—" }}</td>
 
                                 <td>
                                     ${{ "{:,.0f}".format(factura.monto_neto).replace(",", ".") }}
@@ -255,6 +266,7 @@
     </section>
 
 
+{% if proveedor.estado == "activo" %}
     <!-- =====================================================
          DESACTIVAR
     ====================================================== -->
@@ -284,7 +296,30 @@
         </form>
 
     </section>
+{% else %}
+
+    <section class="invoices-panel">
+
+        <div class="invoices-panel__heading">
+            <div>
+                <h2>Proveedor desactivado</h2>
+                <p>No aparece al registrar facturas. Reactívalo si vuelves a comprarle.</p>
+            </div>
+        </div>
+
+        <form method="post" action="/proveedores/{{ proveedor.id }}/reactivar" style="margin: 0 24px 24px;">
+            <button type="submit" class="button button--primary">Reactivar</button>
+        </form>
+
+    </section>
+
+{% endif %}
 
 </section>
 
+{% endblock %}
+
+
+{% block extra_js %}
+<script src="{{ url_for('static', path='js/proveedores.js') }}" defer></script>
 {% endblock %}

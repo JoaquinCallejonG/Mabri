@@ -24,13 +24,18 @@ Usa Caja/Ventas (`app/services/venta_service.py`) como ejemplo a imitar.
    Dentro de ella usa `_aplicar_movimiento()`, que no hace commit.
 3. Los totales se calculan en el servidor. Lo que envía el navegador no se cree.
 4. Nada con historia se borra: se desactiva o se anula.
-5. Toda ruta exige `UsuarioActual`, salvo login y `/health`.
+5. Toda ruta exige `UsuarioActual`, salvo login y `/health`. Compras, usuarios
+   y cambios de catálogo o stock exigen `SoloAdministrador`.
 6. El dinero son pesos enteros (`int`), nunca `float`.
-7. Las fechas con hora llevan zona horaria: `DateTime(timezone=True)`.
+7. Las fechas con hora llevan zona horaria (`Base` ya lo aplica). "Hoy" y
+   "ahora" salen de `app/core/fechas.py`, en hora de Chile.
 8. Toda tabla o columna nueva va con su migración de Alembic. Revisa a mano lo
    que genera `--autogenerate`. No edites una migración ya aplicada.
 9. No agregues microservicios, React, colas ni Redis.
-10. Nunca `alert`, `confirm` ni `prompt`: usa `Avisos` (`static/js/avisos.js`).
+10. Una suma se define una vez y todas las pantallas la reutilizan. Las anuladas
+    nunca suman. Stock bajo o agotado: `InventarioService.estado_stock`.
+11. Nunca `alert`, `confirm` ni `prompt`: usa `Avisos` (`static/js/avisos.js`).
+    Lo que necesita atención se agrega en `AvisosService`.
 
 ## Comandos
 
@@ -42,6 +47,10 @@ uvicorn app.main:app --reload
 # Pruebas: base aparte, el nombre debe terminar en _test
 createdb mabri_test
 TEST_DATABASE_URL=postgresql+psycopg://usuario:clave@localhost:5432/mabri_test pytest
+
+# Datos para recorrer las pantallas, y cómo sacarlos
+python -m scripts.datos_prueba crear
+python -m scripts.datos_prueba anular
 ```
 
 ## Cómo se trabaja
