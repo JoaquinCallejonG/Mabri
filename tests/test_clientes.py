@@ -50,7 +50,7 @@ def test_total_del_cliente_no_suma_anuladas(db, usuario, caja_abierta, crear_pro
     vender(db, usuario, [(pan, 5)], cliente_id=rosa.id)
     anulada = vender(db, usuario, [(pan, 7)], cliente_id=rosa.id)
     vender(db, usuario, [(pan, 1)])
-    VentaService.anular_venta(db, anulada.id, usuario.id)
+    VentaService.anular_venta(db, anulada.id, usuario.id, "Error de prueba")
 
     ficha = ClienteService.obtener_ficha(db, rosa.id)
     assert (ficha["compras"], ficha["anuladas"], ficha["total"], ficha["promedio"]) == (2, 1, 7000, 3500)

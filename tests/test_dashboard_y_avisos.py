@@ -39,7 +39,7 @@ def test_resumen_del_dia_sin_anuladas(db, usuario, caja_abierta, crear_producto)
     vender(db, usuario, [(pan, 3)])
     vender(db, usuario, [(pan, 4)], metodo_pago="debito")
     anulada = vender(db, usuario, [(pan, 9)], metodo_pago="debito")
-    VentaService.anular_venta(db, anulada.id, usuario.id)
+    VentaService.anular_venta(db, anulada.id, usuario.id, "Error de prueba")
 
     assert DashboardService.resumir_dia(db, hoy()) == {
         "total_ventas": 7000,
@@ -154,7 +154,7 @@ def test_un_dia_completo_cuadra_en_todos_los_modulos(db, usuario, proveedor):  #
     vender(db, usuario, [(pan, 8)], metodo_pago="debito", cliente_id=rosa.id)    # 12.000
     vender(db, usuario, [(pan, 2)], metodo_pago="transferencia", descuento=500)  # 2.500
     anulada = vender(db, usuario, [(pan, 3)], cliente_id=rosa.id)                # 4.500, se anula
-    VentaService.anular_venta(db, anulada.id, usuario.id)
+    VentaService.anular_venta(db, anulada.id, usuario.id, "Error de prueba")
     InventarioService.registrar_movimiento(db, pan.id, "salida", 1, usuario.id, "Merma")
     CajaService.registrar_movimiento(db, "RETIRO", 5000, "proveedor", "Panadero", usuario.id)
 

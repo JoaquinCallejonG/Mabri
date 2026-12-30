@@ -57,6 +57,12 @@ class Venta(Base):
 
     subtotal: Mapped[int] = mapped_column(Integer, nullable=False)
     descuento: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # Pesos que se quitaron (negativo) o agregaron al pagar en efectivo, porque
+    # no hay monedas de $1 ni de $5. Con otro medio de pago es 0.
+    redondeo: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    # Lo que se cobró: subtotal - descuento + redondeo.
     total: Mapped[int] = mapped_column(Integer, nullable=False)
 
     metodo_pago: Mapped[str] = mapped_column(String(30), nullable=False)
@@ -68,6 +74,9 @@ class Venta(Base):
         String(20), nullable=False, default="completada"
     )
     # completada | anulada
+
+    # Vacío en las anuladas antes de que fuera obligatorio.
+    motivo_anulacion: Mapped[str | None] = mapped_column(String(200), nullable=True)
 
     # La genera la pantalla en cada cobro. Si un cobro llega dos veces, por un
     # corte de internet, la base no lo guarda de nuevo.

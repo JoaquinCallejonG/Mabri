@@ -16,6 +16,7 @@ from app.services.archivo_service import MAX_BYTES, ArchivoService
 from app.services.bodega_service import BodegaService
 from app.services.caja_service import pesos
 from app.services.factura_service import (
+    CAMBIO_DE_COSTO_RARO,
     MAX_AJUSTE_PORCENTAJE,
     MAX_CANTIDAD,
     MAX_COSTO_UNITARIO,
@@ -81,13 +82,14 @@ def _construir_factura_dict(factura, proveedores_por_id: dict, cantidad_lineas: 
     }
 
 
-def _construir_producto_dict(producto) -> dict:
+def _construir_producto_dict(producto, ultimos_costos: dict[int, int]) -> dict:
     return {
         "id": producto.id,
         "nombre": producto.nombre,
         "codigo_barras": producto.codigo_barras,
         "stock": producto.stock,
         "costo_unitario": producto.costo_unitario,
+        "ultimo_costo": ultimos_costos.get(producto.id, producto.costo_unitario),
     }
 
 
@@ -113,7 +115,8 @@ def mostrar_facturas(
     ]
 
     productos_orm = ProductoService.listar_activos(db)
-    productos = [_construir_producto_dict(p) for p in productos_orm]
+    ultimos_costos = FacturaRepository.ultimo_costo(db)
+    productos = [_construir_producto_dict(p, ultimos_costos) for p in productos_orm]
 
     resumen = FacturaService.obtener_resumen(db)
 
@@ -129,6 +132,7 @@ def mostrar_facturas(
                 "costo_unitario": MAX_COSTO_UNITARIO,
                 "total": MAX_TOTAL,
                 "ajuste": MAX_AJUSTE_PORCENTAJE,
+                "cambio_costo": CAMBIO_DE_COSTO_RARO,
                 "archivo": MAX_BYTES,
             },
             "proveedores": proveedores_orm,

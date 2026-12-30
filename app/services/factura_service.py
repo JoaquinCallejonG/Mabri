@@ -20,6 +20,8 @@ MAX_COSTO_UNITARIO = 1_000_000
 MAX_TOTAL = 100_000_000
 # Cuánto puede alejarse el total impreso de lo que suman los productos.
 MAX_AJUSTE_PORCENTAJE = 50
+# Si el costo cambia más que esto desde la última compra, la pantalla pregunta.
+CAMBIO_DE_COSTO_RARO = 30
 
 # Fechas de emisión que parecen reales; fuera de esto es un error de tecleo.
 DIAS_ATRAS = timedelta(days=5 * 365)

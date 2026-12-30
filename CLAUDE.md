@@ -28,7 +28,8 @@ Usa Caja/Ventas (`app/services/venta_service.py`) como ejemplo a imitar.
 5. Toda ruta exige `UsuarioActual`, salvo login y `/health`. Usuarios,
    proveedores y cambios de catálogo o stock exigen `SoloAdministrador`. El cajero
    sí ingresa, corrige y anula facturas, y mueve mercadería entre bodegas.
-6. El dinero son pesos enteros (`int`), nunca `float`.
+6. El dinero son pesos enteros (`int`), nunca `float`. El efectivo se cobra terminado en 0
+   (`redondear_efectivo`): `Venta.total` es lo cobrado y `Venta.redondeo`, la diferencia.
 7. Las fechas con hora llevan zona horaria (`Base` ya lo aplica). "Hoy" y
    "ahora" salen de `app/core/fechas.py`, en hora de Chile.
 8. Toda tabla o columna nueva va con su migración de Alembic. Revisa a mano lo

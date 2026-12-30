@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_escaner.html" import boton_escanear %}
+{% from "caja/_piezas.html" import pesos, nombres_pago, tabla_ventas, desglose with context %}
 
 {% block title %}
 Caja | Mabri POS
@@ -22,57 +23,6 @@ Caja | Mabri POS
 {% set caja_actual = caja | default(None) %}
 {% set productos_lista = productos | default([]) %}
 {% set resumen = resumen_turno | default({}) %}
-
-{% macro pesos(monto) -%}
-{{ "-" if monto < 0 }}${{ "{:,.0f}".format(monto | abs).replace(",", ".") }}
-{%- endmacro %}
-
-{% set nombres_pago = {
-    "efectivo": "Efectivo",
-    "debito": "Débito",
-    "credito": "Crédito",
-    "transferencia": "Transferencia",
-} %}
-
-{% macro fila_venta(venta, con_fecha=False) %}
-    <tr class="{% if venta.estado == 'anulada' %}is-void{% endif %}">
-        <td>{% if con_fecha %}{{ venta.fecha }} {% endif %}{{ venta.hora }}</td>
-        <td><strong>N° {{ venta.numero_boleta }}</strong></td>
-        <td>
-            <details>
-                <summary>{{ venta.lineas | sum(attribute="cantidad") }} unidades</summary>
-                <ul>
-                    {% for linea in venta.lineas %}
-                        <li>
-                            {{ linea.cantidad }} × {{ linea.nombre }}
-                            a {{ pesos(linea.precio_unitario) }}
-                        </li>
-                    {% endfor %}
-                    {% if venta.cliente %}<li>Cliente: {{ venta.cliente }}</li>{% endif %}
-                </ul>
-            </details>
-        </td>
-        <td>{{ nombres_pago.get(venta.metodo_pago, venta.metodo_pago) }}</td>
-        {% if usuario.rol == "administrador" %}<td class="is-money">{% if venta.costo is none %}Sin dato{% else %}{{ pesos(venta.costo) }}{% endif %}</td>{% endif %}
-        <td class="is-money"><strong>{{ pesos(venta.total) }}</strong></td>
-        <td>
-            {% if venta.estado == "anulada" %}
-                <span class="status-badge status-badge--closed">Anulada</span>
-            {% else %}
-                <button
-                    type="button"
-                    class="text-button text-button--danger"
-                    data-anular-venta="{{ venta.id }}"
-                    data-boleta="{{ venta.numero_boleta }}"
-                    data-total="{{ pesos(venta.total) }}"
-                    data-metodo="{{ venta.metodo_pago }}"
-                >
-                    Anular
-                </button>
-            {% endif %}
-        </td>
-    </tr>
-{% endmacro %}
 
 <section class="pos-page">
 
@@ -141,6 +91,7 @@ Caja | Mabri POS
             method="post"
             action="/caja/abrir"
             class="opening-form"
+            {% if ultimo_cierre and ultimo_cierre.efectivo_contado is not none %}data-ultimo-cierre="{{ ultimo_cierre.efectivo_contado }}"{% endif %}
             data-validar
         >
 
@@ -198,6 +149,9 @@ Caja | Mabri POS
                 <small>
                     Registra el efectivo disponible al comenzar
                     el turno.
+                    {% if ultimo_cierre and ultimo_cierre.efectivo_contado is not none %}
+                        El último cierre dejó {{ pesos(ultimo_cierre.efectivo_contado) }}.
+                    {% endif %}
                 </small>
 
             </div>
@@ -211,6 +165,10 @@ Caja | Mabri POS
             </button>
 
         </form>
+
+        {% if usuario.rol == "administrador" %}
+            <a class="closings-link" href="/caja/cierres">Ver cierres anteriores</a>
+        {% endif %}
 
     </section>
 
@@ -315,6 +273,10 @@ Caja | Mabri POS
             >
                 Retiro o ingreso
             </button>
+
+            {% if usuario.rol == "administrador" %}
+                <a class="button button--secondary" href="/caja/cierres">Cierres</a>
+            {% endif %}
 
 
             <div class="close-shift-wrap">
@@ -688,6 +650,12 @@ Caja | Mabri POS
                 </div>
 
 
+                <div class="summary-row" data-summary-rounding hidden>
+                    <span>Redondeo del efectivo</span>
+                    <strong></strong>
+                </div>
+
+
                 <div class="summary-total">
 
                     <span>
@@ -711,6 +679,7 @@ Caja | Mabri POS
                 id="formulario-venta"
                 data-max-monto="{{ max_monto }}"
                 data-turno="{{ usuario.id }}-{{ caja_actual.id }}"
+                data-efectivo="{{ resumen.efectivo_esperado }}"
                 novalidate
             >
 
@@ -923,29 +892,6 @@ Caja | Mabri POS
                 </form>
             </div>
 
-            {% macro tabla_ventas(ventas, con_fecha=False) %}
-                <div class="table-scroll">
-                    <table class="shift-table">
-                        <thead>
-                            <tr>
-                                <th>Hora</th>
-                                <th>Boleta</th>
-                                <th>Productos</th>
-                                <th>Pago</th>
-                                {% if usuario.rol == "administrador" %}<th class="is-money">Costo</th>{% endif %}
-                                <th class="is-money">Total</th>
-                                <th></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for venta in ventas %}
-                                {{ fila_venta(venta, con_fecha) }}
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            {% endmacro %}
-
             {% if venta_buscada %}
                 <div class="ticket-result" id="boleta-encontrada">
                     <h3>Boleta N° {{ venta_buscada.numero_boleta }}</h3>
@@ -976,7 +922,12 @@ Caja | Mabri POS
             {% if movimientos %}
                 <ul class="cash-movements">
                     {% for movimiento in movimientos %}
-                        <li>
+                        <li
+                            data-movimiento="{{ movimiento.tipo }}"
+                            data-monto="{{ movimiento.monto | abs }}"
+                            data-descripcion="{{ movimiento.descripcion }}"
+                            data-hora="{{ movimiento.hora }}"
+                        >
                             <div>
                                 <strong>{{ movimiento.descripcion }}</strong>
                                 <span>{{ movimiento.hora }} · {{ movimiento.categoria }}</span>
@@ -1014,6 +965,7 @@ Caja | Mabri POS
             class="modal__dialog"
             data-validar
         >
+            <input type="hidden" name="repetir" value="false">
 
             <div class="modal__header">
                 <div>
@@ -1170,49 +1122,7 @@ Caja | Mabri POS
 
             <div class="close-columns">
 
-                <div class="payment-breakdown">
-                    <h3>Vendido por medio de pago</h3>
-                    {% for clave, nombre in nombres_pago.items() %}
-                        <div>
-                            <span>{{ nombre }}</span>
-                            <strong>{{ pesos(resumen["total_" ~ clave]) }}</strong>
-                        </div>
-                    {% endfor %}
-                    <div class="is-total">
-                        <span>Total vendido</span>
-                        <strong>{{ pesos(resumen.total_ventas) }}</strong>
-                    </div>
-                </div>
-
-                <div class="payment-breakdown">
-                    <h3>Efectivo en el cajón</h3>
-                    <div>
-                        <span>Monto inicial</span>
-                        <strong>{{ pesos(caja_actual.monto_inicial) }}</strong>
-                    </div>
-                    <div>
-                        <span>+ Ventas en efectivo</span>
-                        <strong>{{ pesos(resumen.total_efectivo) }}</strong>
-                    </div>
-                    <div>
-                        <span>+ Ingresos</span>
-                        <strong>{{ pesos(resumen.ingresos) }}</strong>
-                    </div>
-                    <div>
-                        <span>− Retiros</span>
-                        <strong>{{ pesos(resumen.retiros) }}</strong>
-                    </div>
-                    {% if resumen.devoluciones %}
-                        <div>
-                            <span>− Devoluciones de otros turnos</span>
-                            <strong>{{ pesos(resumen.devoluciones) }}</strong>
-                        </div>
-                    {% endif %}
-                    <div class="is-total">
-                        <span>Debería haber</span>
-                        <strong>{{ pesos(resumen.efectivo_esperado) }}</strong>
-                    </div>
-                </div>
+                {{ desglose(resumen, caja_actual.monto_inicial, resumen.efectivo_esperado) }}
 
             </div>
 

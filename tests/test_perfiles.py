@@ -82,11 +82,11 @@ def test_cajero_solo_anula_en_su_turno(
     CajaService.abrir_caja(db, "tarde", 20000, cajero.id)
     nueva = vender(db, cajero, [(pan, 1)], metodo_pago="debito")
 
-    VentaService.anular_venta(db, nueva.id, cajero.id, solo_turno_actual=True)
+    VentaService.anular_venta(db, nueva.id, cajero.id, "Error de prueba", solo_turno_actual=True)
     with pytest.raises(ValueError, match="otro turno"):
-        VentaService.anular_venta(db, antigua.id, cajero.id, solo_turno_actual=True)
+        VentaService.anular_venta(db, antigua.id, cajero.id, "Error de prueba", solo_turno_actual=True)
     db.rollback()
-    VentaService.anular_venta(db, antigua.id, usuario.id)
+    VentaService.anular_venta(db, antigua.id, usuario.id, "Error de prueba")
     assert (antigua.estado, nueva.estado) == ("anulada", "anulada")
 
 

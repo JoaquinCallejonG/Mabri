@@ -395,3 +395,28 @@
 .payment-methods legend + * {
     clear: both;
 }
+
+/* Historial de cierres */
+.closings-link {
+    display: inline-block;
+    margin-top: 16px;
+    color: var(--principal);
+}
+
+.closing-panel {
+    padding: 20px 24px;
+}
+
+.closing-panel .close-columns {
+    padding: 0;
+}
+
+.closing-panel h2 {
+    margin: 0 0 12px;
+}
+
+.void-reason {
+    display: block;
+    margin-top: 4px;
+    color: var(--texto-secundario);
+}

@@ -1,0 +1,146 @@
+{# Piezas que comparten Caja y el historial de cierres. #}
+
+{% macro pesos(monto) -%}
+{{ "-" if monto < 0 }}${{ "{:,.0f}".format(monto | abs).replace(",", ".") }}
+{%- endmacro %}
+
+{% set nombres_pago = {
+    "efectivo": "Efectivo",
+    "debito": "Débito",
+    "credito": "Crédito",
+    "transferencia": "Transferencia",
+} %}
+
+{% macro fila_venta(venta, con_fecha, con_anular) %}
+    <tr class="{% if venta.estado == 'anulada' %}is-void{% endif %}">
+        <td>{% if con_fecha %}{{ venta.fecha }} {% endif %}{{ venta.hora }}</td>
+        <td><strong>N° {{ venta.numero_boleta }}</strong></td>
+        <td>
+            <details>
+                <summary>{{ venta.lineas | sum(attribute="cantidad") }} unidades</summary>
+                <ul>
+                    {% for linea in venta.lineas %}
+                        <li>
+                            {{ linea.cantidad }} × {{ linea.nombre }}
+                            a {{ pesos(linea.precio_unitario) }}
+                        </li>
+                    {% endfor %}
+                    {% if venta.redondeo %}<li>Redondeo del efectivo: {{ pesos(venta.redondeo) }}</li>{% endif %}
+                    {% if venta.cliente %}<li>Cliente: {{ venta.cliente }}</li>{% endif %}
+                </ul>
+            </details>
+        </td>
+        <td>{{ nombres_pago.get(venta.metodo_pago, venta.metodo_pago) }}</td>
+        {% if usuario.rol == "administrador" %}<td class="is-money">{% if venta.costo is none %}Sin dato{% else %}{{ pesos(venta.costo) }}{% endif %}</td>{% endif %}
+        <td class="is-money"><strong>{{ pesos(venta.total) }}</strong></td>
+        <td>
+            {% if venta.estado == "anulada" %}
+                <span class="status-badge status-badge--closed">Anulada</span>
+                {% if venta.motivo_anulacion %}<small class="void-reason">{{ venta.motivo_anulacion }}</small>{% endif %}
+            {% elif con_anular %}
+                <button
+                    type="button"
+                    class="text-button text-button--danger"
+                    data-anular-venta="{{ venta.id }}"
+                    data-boleta="{{ venta.numero_boleta }}"
+                    data-total="{{ pesos(venta.total) }}"
+                    data-metodo="{{ venta.metodo_pago }}"
+                >
+                    Anular
+                </button>
+            {% endif %}
+        </td>
+    </tr>
+{% endmacro %}
+
+{% macro tabla_ventas(ventas, con_fecha=False, con_anular=True) %}
+    <div class="table-scroll">
+        <table class="shift-table">
+            <thead>
+                <tr>
+                    <th>Hora</th>
+                    <th>Boleta</th>
+                    <th>Productos</th>
+                    <th>Pago</th>
+                    {% if usuario.rol == "administrador" %}<th class="is-money">Costo</th>{% endif %}
+                    <th class="is-money">Total</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for venta in ventas %}
+                    {{ fila_venta(venta, con_fecha, con_anular) }}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endmacro %}
+
+{# `esperado` llega aparte: en un turno cerrado es el que se guardó al cerrar. #}
+{% macro desglose(resumen, monto_inicial, esperado, anulado_despues={}) %}
+<div class="payment-breakdown">
+    <h3>Vendido por medio de pago</h3>
+    {% for clave, nombre in nombres_pago.items() %}
+        <div>
+            <span>{{ nombre }}</span>
+            <strong>{{ pesos(resumen["total_" ~ clave]) }}</strong>
+        </div>
+    {% endfor %}
+    {% if resumen.redondeo %}
+        <div>
+            <span>Incluye redondeo del efectivo</span>
+            <strong>{{ pesos(resumen.redondeo) }}</strong>
+        </div>
+    {% endif %}
+    <div class="is-total">
+        <span>Total vendido</span>
+        <strong>{{ pesos(resumen.total_ventas) }}</strong>
+    </div>
+    {% for medio, total in anulado_despues.items() %}
+        <div>
+            <span>Anulado después del cierre ({{ nombres_pago.get(medio, medio) }})</span>
+            <strong>{{ pesos(total) }}</strong>
+        </div>
+    {% endfor %}
+</div>
+
+<div class="payment-breakdown">
+    <h3>Efectivo en el cajón</h3>
+    <div>
+        <span>Monto inicial</span>
+        <strong>{{ pesos(monto_inicial) }}</strong>
+    </div>
+    <div>
+        <span>+ Ventas en efectivo</span>
+        <strong>{{ pesos(resumen.total_efectivo) }}</strong>
+    </div>
+    {% if anulado_despues.efectivo %}
+        <div>
+            <span>+ Vendido aquí y anulado después</span>
+            <strong>{{ pesos(anulado_despues.efectivo) }}</strong>
+        </div>
+    {% endif %}
+    <div>
+        <span>+ Ingresos</span>
+        <strong>{{ pesos(resumen.ingresos) }}</strong>
+    </div>
+    <div>
+        <span>− Retiros</span>
+        <strong>{{ pesos(resumen.retiros) }}</strong>
+    </div>
+    {% if resumen.devoluciones %}
+        <div>
+            <span>− Devoluciones de otros turnos</span>
+            <strong>{{ pesos(resumen.devoluciones) }}</strong>
+        </div>
+    {% endif %}
+    <div class="is-total">
+        <span>Debería haber</span>
+        <strong>{{ pesos(esperado) }}</strong>
+    </div>
+</div>
+{% endmacro %}
+
+{% macro diferencia(monto) -%}
+{% if monto is none %}Sin dato{% elif monto == 0 %}Cuadró{% elif monto < 0 %}Faltaron {{ pesos(-monto) }}{% else %}Sobraron {{ pesos(monto) }}{% endif %}
+{%- endmacro %}

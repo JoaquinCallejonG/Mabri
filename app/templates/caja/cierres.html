@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "caja/_piezas.html" import pesos, diferencia with context %}
+
+{% block title %}Cierres de caja | Mabri POS{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', path='css/facturas.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='css/facturas-extra.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="invoices-page">
+
+    <header class="invoices-header">
+        <div>
+            <p class="invoices-eyebrow"><a href="/caja">← Caja</a></p>
+            <h1>Cierres de caja</h1>
+            <p>Cada turno cerrado, del más nuevo al más antiguo.</p>
+        </div>
+    </header>
+
+    {% if error %}<div class="page-alert page-alert--error">{{ error }}</div>{% endif %}
+
+    <section class="invoices-panel">
+        {% if cierres %}
+            <div class="invoices-table-wrapper">
+                <table class="invoices-table">
+                    <thead>
+                        <tr>
+                            <th>Turno</th>
+                            <th>Cerró</th>
+                            <th>Debería haber</th>
+                            <th>Contado</th>
+                            <th>Diferencia</th>
+                            <th>Retiros</th>
+                            <th>Anulaciones</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for cierre in cierres %}
+                            {% set sesion = cierre.sesion %}
+                            <tr>
+                                <td>
+                                    <strong>{{ sesion.fecha_apertura.strftime("%d/%m/%Y") }}</strong>
+                                    <small>{{ sesion.turno | capitalize }}</small>
+                                </td>
+                                <td>
+                                    {{ cierre.cerro }}
+                                    {% if sesion.fecha_cierre %}<small>{{ sesion.fecha_cierre.strftime("%d/%m %H:%M") }}</small>{% endif %}
+                                </td>
+                                <td class="numero">{{ pesos(sesion.monto_esperado) if sesion.monto_esperado is not none else "Sin dato" }}</td>
+                                <td class="numero">{{ pesos(sesion.efectivo_contado) if sesion.efectivo_contado is not none else "Sin dato" }}</td>
+                                <td>
+                                    <strong class="{{ 'closing-short' if (sesion.diferencia or 0) < 0 }}">{{ diferencia(sesion.diferencia) }}</strong>
+                                    {% if sesion.observacion %}<small>{{ sesion.observacion }}</small>{% endif %}
+                                </td>
+                                <td class="numero">{{ pesos(cierre.retiros) }}</td>
+                                <td class="numero">{{ cierre.anulaciones }}</td>
+                                <td>
+                                    <div class="table-actions">
+                                        <a href="/caja/cierres/{{ sesion.id }}" class="table-action">Ver detalle</a>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="invoices-empty">
+                <h3>{{ "No hay cierres más antiguos" if antes_de else "Todavía no se cierra ningún turno" }}</h3>
+                <p>Aquí queda lo contado, lo que debería haber y el motivo de cada diferencia.</p>
+            </div>
+        {% endif %}
+    </section>
+
+    {% if siguiente or antes_de %}
+        <nav class="closings-pages" aria-label="Más cierres">
+            {% if antes_de %}<a class="button button--secondary" href="/caja/cierres">Volver a los últimos</a>{% endif %}
+            {% if siguiente %}<a class="button button--secondary" href="/caja/cierres?antes_de={{ siguiente }}">Ver más antiguos</a>{% endif %}
+        </nav>
+    {% endif %}
+
+</section>
+{% endblock %}

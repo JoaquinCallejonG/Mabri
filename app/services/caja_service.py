@@ -7,6 +7,7 @@ from app.repositories.caja_repository import (
     CajaMovimientoRepository,
     CajaSesionRepository,
 )
+from app.repositories.usuario_repository import UsuarioRepository
 from app.repositories.venta_repository import VentaRepository
 
 # Tope contra errores de tecleo o el lector escribiendo en un campo de dinero.
@@ -27,6 +28,8 @@ CATEGORIAS = {
     },
 }
 
+CIERRES_POR_PAGINA = 30
+
 INDICE_UNA_CAJA = "uq_caja_sesiones_una_abierta"
 
 
@@ -43,6 +46,11 @@ class CajaService:
     @staticmethod
     def obtener_sesion_abierta(db: Session) -> CajaSesion | None:
         return CajaSesionRepository.obtener_abierta(db)
+
+    @staticmethod
+    def obtener_ultimo_cierre(db: Session) -> CajaSesion | None:
+        cierres = CajaSesionRepository.listar_cerradas(db, limite=1)
+        return cierres[0] if cierres else None
 
     @staticmethod
     def abrir_caja(
@@ -96,10 +104,12 @@ class CajaService:
             "total_debito": 0,
             "total_credito": 0,
             "total_transferencia": 0,
+            "redondeo": 0,  # ya está dentro de los totales
         }
 
         for venta in ventas:
             resumen["total_ventas"] += venta.total
+            resumen["redondeo"] += venta.redondeo
             clave = f"total_{venta.metodo_pago}"
 
             if clave in resumen:
@@ -142,8 +152,12 @@ class CajaService:
         categoria: str,
         descripcion: str,
         usuario_id: int,
+        repetir: bool = False,
     ) -> CajaMovimiento:
-        """Efectivo que entra o sale sin ser venta, como pagar al panadero."""
+        """
+        Efectivo que entra o sale sin ser venta, como pagar al panadero. Uno
+        igual a otro del turno se rechaza, salvo que confirmen con `repetir`.
+        """
 
         if tipo not in CATEGORIAS:
             raise ValueError("Indica si es un ingreso o retiro.")
@@ -161,6 +175,10 @@ class CajaService:
         if sesion is None:
             raise ValueError("No hay una caja abierta.")
 
+        monto_firmado = -monto if tipo == "RETIRO" else monto
+        if not repetir:
+            CajaService._rechazar_repetido(db, sesion, tipo, monto_firmado, descripcion)
+
         if tipo == "RETIRO":
             CajaService.exigir_efectivo(db, sesion, monto)
 
@@ -168,7 +186,7 @@ class CajaService:
             caja_sesion_id=sesion.id,
             tipo_movimiento=tipo,
             origen=categoria,
-            monto=-monto if tipo == "RETIRO" else monto,
+            monto=monto_firmado,
             fecha=hoy(),
             descripcion=descripcion[:255],
             usuario_id=usuario_id,
@@ -177,6 +195,94 @@ class CajaService:
         db.commit()
 
         return movimiento
+
+    @staticmethod
+    def _rechazar_repetido(
+        db: Session, sesion: CajaSesion, tipo: str, monto: int, descripcion: str
+    ) -> None:
+        def igualar(texto: str | None) -> str:
+            return " ".join((texto or "").split()).casefold()
+
+        for otro in CajaMovimientoRepository.listar_manuales(db, sesion.id):
+            if (otro.tipo_movimiento, otro.monto) == (tipo, monto) and igualar(
+                otro.descripcion
+            ) == igualar(descripcion):
+                raise ValueError(
+                    f"Ya hay un {tipo.lower()} igual en este turno: {pesos(abs(monto))}, "
+                    f"{otro.descripcion}, a las {otro.created_at:%H:%M}. Si es "
+                    "otro, regístralo de nuevo y confírmalo."
+                )
+
+    @staticmethod
+    def listar_cierres(db: Session, antes_de: int | None = None) -> dict:
+        """Una página de turnos cerrados y el id para pedir la siguiente."""
+        sesiones = CajaSesionRepository.listar_cerradas(
+            db, CIERRES_POR_PAGINA + 1, antes_de
+        )
+        hay_mas = len(sesiones) > CIERRES_POR_PAGINA
+        sesiones = sesiones[:CIERRES_POR_PAGINA]
+        movimientos = CajaMovimientoRepository.resumir_turnos(
+            db, [sesion.id for sesion in sesiones]
+        )
+        nombres = CajaService._nombres(db, sesiones)
+
+        return {
+            "cierres": [
+                {
+                    "sesion": sesion,
+                    "cerro": nombres.get(sesion.usuario_cierre_id, "Sin dato"),
+                    "retiros": -movimientos.get((sesion.id, "RETIRO"), (0, 0))[1],
+                    "anulaciones": movimientos.get(
+                        (sesion.id, "ANULACION_VENTA"), (0, 0)
+                    )[0],
+                }
+                for sesion in sesiones
+            ],
+            "siguiente": sesiones[-1].id if hay_mas else None,
+        }
+
+    @staticmethod
+    def obtener_cierre(db: Session, sesion_id: int) -> dict:
+        """
+        Todo lo de un turno cerrado. Lo contado, lo esperado y la diferencia son
+        los que se guardaron al cerrar: no se vuelven a calcular.
+        """
+        sesion = CajaSesionRepository.obtener_por_id(db, sesion_id)
+        if sesion is None or sesion.estado != "cerrada":
+            raise ValueError("Ese cierre de caja no existe.")
+        nombres = CajaService._nombres(db, [sesion])
+
+        return {
+            "sesion": sesion,
+            "abrio": nombres.get(sesion.usuario_apertura_id, "Sin dato"),
+            "cerro": nombres.get(sesion.usuario_cierre_id, "Sin dato"),
+            "resumen": CajaService.obtener_resumen_turno(db, sesion),
+            "anulado_despues": CajaMovimientoRepository.sumar_anuladas_despues(
+                db, sesion.id
+            ),
+            "movimientos": CajaService.listar_movimientos(db, sesion),
+            "anulaciones": [
+                {
+                    "hora": movimiento.created_at.strftime("%H:%M"),
+                    "numero_boleta": venta.numero_boleta,
+                    "metodo_pago": venta.metodo_pago,
+                    "total": venta.total,
+                    "motivo": venta.motivo_anulacion,
+                    "usuario": nombre or "Sin dato",
+                    "de_otro_turno": venta.caja_sesion_id != sesion.id,
+                }
+                for movimiento, venta, nombre in (
+                    CajaMovimientoRepository.listar_anulaciones(db, sesion.id)
+                )
+            ],
+        }
+
+    @staticmethod
+    def _nombres(db: Session, sesiones: list[CajaSesion]) -> dict[int, str]:
+        ids = {s.usuario_apertura_id for s in sesiones} | {
+            s.usuario_cierre_id for s in sesiones if s.usuario_cierre_id
+        }
+        return UsuarioRepository.nombres_por_id(db, ids)
 
     @staticmethod
     def listar_movimientos(db: Session, sesion: CajaSesion) -> list[dict]:

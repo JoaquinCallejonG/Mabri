@@ -44,6 +44,7 @@ document.addEventListener("DOMContentLoaded", () => {
         total: Number(createForm?.dataset.maxTotal),
         ajuste: Number(createForm?.dataset.maxAjuste),
         archivo: Number(createForm?.dataset.maxArchivo),
+        cambio_costo: Number(createForm?.dataset.cambioCosto),
     };
 
     const printedTotal = document.getElementById("invoice-printed-total");
@@ -242,6 +243,7 @@ document.addEventListener("DOMContentLoaded", () => {
             nombre: linea.producto,
             cantidad: String(linea.cantidad),
             costo_unitario: String(linea.costo_unitario),
+            costo_guardado: linea.costo_unitario,
             vendidas: linea.vendidas,
         }));
         renderizarLineas();
@@ -398,6 +400,18 @@ document.addEventListener("DOMContentLoaded", () => {
             return `${nombre} admite hasta ${maximo.toLocaleString("es-CL")}. Revisa si sobra una cifra.`;
         }
         return "";
+    }
+
+    // Costos muy distintos a la última compra: casi siempre sobra o falta un cero,
+    // o se escribió el precio de la caja en vez del de la unidad.
+    function costosRaros() {
+        return lineas.flatMap((linea) => {
+            const costo = leerEntero(linea.costo_unitario);
+            const anterior = catalogoProductos.find((p) => p.id === linea.producto_id)?.ultimo_costo;
+            if (!anterior || costo === linea.costo_guardado) return [];
+            if (Math.abs(costo - anterior) * 100 <= anterior * limites.cambio_costo) return [];
+            return [`${linea.nombre}: antes ${formatMoney(anterior)}, ahora ${formatMoney(costo)}`];
+        });
     }
 
     function mostrarAviso(elemento, texto) {
@@ -641,6 +655,21 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!createForm.reportValidity()) {
             if (submitButton) submitButton.disabled = false;
             return;
+        }
+
+        const raros = costosRaros();
+        if (raros.length) {
+            const acepta = await Avisos.confirmar({
+                titulo: raros.length === 1 ? "Un costo cambió mucho" : `${raros.length} costos cambiaron mucho`,
+                texto: `${raros.slice(0, 4).join(". ")}${raros.length > 4 ? `. Y ${raros.length - 4} más` : ""}. ` +
+                    "Revisa que sea el costo de una unidad, sin IVA.",
+                boton: "Está bien, guardar",
+                peligro: false,
+            });
+            if (acepta === null) {
+                if (submitButton) submitButton.disabled = false;
+                return;
+            }
         }
 
         const payload = lineas.map((linea) => ({

@@ -45,6 +45,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const summaryNeto = document.querySelector("[data-summary-net]");
     const summaryIva = document.querySelector("[data-summary-tax]");
+    const summaryRedondeo = document.querySelector("[data-summary-rounding]");
     const summaryTotal = document.querySelector("[data-summary-total]");
     const chargeButton = document.querySelector(".charge-button");
     const chargeButtonAmount = chargeButton?.querySelector("strong");
@@ -268,6 +269,17 @@ document.addEventListener("DOMContentLoaded", () => {
     // RENDER DEL CARRITO Y TOTALES
     // =====================================================
 
+    function metodoElegido() {
+        return document.querySelector("input[name='metodo_pago']:checked")?.value;
+    }
+
+    // Misma cuenta que redondear_efectivo() en venta_service.py: el efectivo
+    // termina en 0. De 1 a 5 baja y de 6 a 9 sube.
+    function redondearEfectivo(total) {
+        const resto = total % 10;
+        return total - resto + (resto > 5 ? 10 : 0);
+    }
+
     function calcularTotales() {
         let subtotal = 0;
 
@@ -281,7 +293,9 @@ document.addEventListener("DOMContentLoaded", () => {
         const neto = Math.round(subtotal / (1 + IVA_PORCENTAJE / 100));
         const iva = subtotal - neto;
 
-        return { subtotal, neto, iva, total: subtotal };
+        const total = metodoElegido() === "efectivo" ? redondearEfectivo(subtotal) : subtotal;
+
+        return { subtotal, neto, iva, redondeo: total - subtotal, total };
     }
 
     function renderizarCarrito() {
@@ -335,8 +349,18 @@ document.addEventListener("DOMContentLoaded", () => {
             );
         });
 
+        mostrarTotales();
+        guardarVenta();
+    }
+
+    function mostrarTotales() {
         const totales = calcularTotales();
 
+        if (summaryRedondeo) {
+            summaryRedondeo.hidden = totales.redondeo === 0;
+            summaryRedondeo.querySelector("strong").textContent =
+                `${totales.redondeo > 0 ? "+" : "−"}${formatearMonto(Math.abs(totales.redondeo))}`;
+        }
         if (summaryNeto) summaryNeto.textContent = formatearMonto(totales.neto);
         if (summaryIva) summaryIva.textContent = formatearMonto(totales.iva);
         if (summaryTotal) summaryTotal.textContent = formatearMonto(totales.total);
@@ -345,7 +369,6 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         actualizarVuelto();
-        guardarVenta();
         actualizarBarraVenta(totales.total);
     }
 
@@ -403,6 +426,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     if (montoRecibidoInput) {
                         montoRecibidoInput.required = radio.value === "efectivo";
                     }
+                    mostrarTotales(); // solo el efectivo se redondea
                 }
             });
         });
@@ -440,8 +464,21 @@ document.addEventListener("DOMContentLoaded", () => {
         return null;
     }
 
+    // El vuelto sale de lo que ya había en el cajón, no del billete recibido.
+    // Devuelve el texto de la pregunta, o null si alcanza.
+    function avisoDeVuelto() {
+        if (metodoElegido() !== "efectivo") return null;
+        const vuelto = Number(montoRecibidoInput.value) - calcularTotales().total;
+        const enCaja = Number(saleForm.dataset.efectivo);
+        if (vuelto <= enCaja) return null;
+        return `Hay que dar ${formatearMonto(vuelto)} y en la caja hay ${formatearMonto(enCaja)}. ` +
+            "Pide un billete más chico o consigue sencillo antes de cobrar.";
+    }
+
+    let vueltoAceptado = false;
+
     if (saleForm) {
-        saleForm.addEventListener("submit", (evento) => {
+        saleForm.addEventListener("submit", async (evento) => {
             if (carrito.size === 0) {
                 evento.preventDefault();
                 Avisos.mostrar("Agrega al menos un producto antes de cobrar.");
@@ -452,6 +489,22 @@ document.addEventListener("DOMContentLoaded", () => {
             if (problema) {
                 evento.preventDefault();
                 Avisos.mostrar(problema);
+                return;
+            }
+
+            const sinVuelto = vueltoAceptado ? null : avisoDeVuelto();
+            vueltoAceptado = false;
+            if (sinVuelto) {
+                evento.preventDefault();
+                const acepta = await Avisos.confirmar({
+                    titulo: "No alcanza el efectivo para el vuelto",
+                    texto: sinVuelto,
+                    boton: "Cobrar igual",
+                    peligro: false,
+                });
+                if (acepta === null) return;
+                vueltoAceptado = true;
+                saleForm.requestSubmit();
                 return;
             }
 
@@ -503,7 +556,7 @@ document.addEventListener("DOMContentLoaded", () => {
             clave: claveCobro,
             enviada,
             items: Array.from(carrito.values(), ({ producto, cantidad }) => [producto.id, cantidad]),
-            metodo: document.querySelector("input[name='metodo_pago']:checked")?.value,
+            metodo: metodoElegido(),
             recibido: montoRecibidoInput?.value,
             cliente: document.querySelector("#cliente_id")?.value,
         }));
@@ -603,6 +656,33 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
     // =====================================================
+    // APERTURA: avisa si no parte con lo que dejó el último cierre
+    // =====================================================
+
+    const formApertura = document.querySelector(".opening-form[data-ultimo-cierre]");
+    let aperturaAceptada = false;
+
+    formApertura?.addEventListener("submit", async (evento) => {
+        const inicial = Number(formApertura.elements.monto_inicial.value);
+        const cierre = Number(formApertura.dataset.ultimoCierre);
+        if (aperturaAceptada || inicial === cierre) return;
+
+        evento.preventDefault();
+        const acepta = await Avisos.confirmar({
+            titulo: `${inicial < cierre ? "Faltan" : "Hay"} ${formatearMonto(Math.abs(inicial - cierre))}` +
+                `${inicial < cierre ? "" : " de más"} respecto al último cierre`,
+            texto: `El último cierre dejó ${formatearMonto(cierre)} y vas a abrir con ` +
+                `${formatearMonto(inicial)}. Si contaste bien, ábrela: el dueño verá el aviso.`,
+            boton: "Abrir igual",
+            peligro: false,
+        });
+        if (acepta === null) return;
+        aperturaAceptada = true;
+        formApertura.requestSubmit();
+    });
+
+
+    // =====================================================
     // RETIROS E INGRESOS
     // =====================================================
 
@@ -629,7 +709,11 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     });
 
-    modalMovimiento?.querySelector("form").addEventListener("submit", (evento) => {
+    // CajaService compara igual: mismo tipo, monto y descripción en el turno.
+    const igualar = (texto) => texto.trim().replace(/\s+/g, " ").toLowerCase();
+
+    modalMovimiento?.querySelector("form").addEventListener("submit", async (evento) => {
+        const form = evento.currentTarget;
         const monto = document.querySelector("#movimiento-monto");
         const disponible = Number(monto.dataset.disponible);
         const esRetiro = modalMovimiento.querySelector("input[value='RETIRO']").checked;
@@ -638,7 +722,29 @@ document.addEventListener("DOMContentLoaded", () => {
             evento.preventDefault();
             Avisos.mostrar(`Solo hay ${formatearMonto(disponible)} en efectivo en la caja.`);
             monto.focus();
+            return;
         }
+
+        if (form.elements.repetir.value === "true") return;
+        const tipo = esRetiro ? "RETIRO" : "INGRESO";
+        const igual = [...document.querySelectorAll("[data-movimiento]")].find((otro) =>
+            otro.dataset.movimiento === tipo &&
+            otro.dataset.monto === String(Number(monto.value)) &&
+            igualar(otro.dataset.descripcion) === igualar(form.elements.descripcion.value)
+        );
+        if (!igual) return;
+
+        evento.preventDefault();
+        const acepta = await Avisos.confirmar({
+            titulo: `¿Registrar otro ${tipo.toLowerCase()} igual?`,
+            texto: `A las ${igual.dataset.hora} ya se registró ${formatearMonto(Number(monto.value))}: ` +
+                `${igual.dataset.descripcion}.`,
+            boton: "Sí, es otro",
+            peligro: false,
+        });
+        if (acepta === null) return;
+        form.elements.repetir.value = "true";
+        form.requestSubmit();
     });
 
     // Un segundo clic no debe registrar el movimiento o el cierre dos veces.
@@ -665,7 +771,8 @@ document.addEventListener("DOMContentLoaded", () => {
                         ? ` y salen ${boton.dataset.total} en efectivo de la caja.`
                         : `. Recuerda devolver ${boton.dataset.total} por el mismo medio de pago.`),
                 boton: "Anular venta",
-                campo: "Motivo (opcional)",
+                campo: "Motivo",
+                obligatorio: true,
             });
 
             if (motivo === null) return; // canceló

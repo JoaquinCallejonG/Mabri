@@ -19,6 +19,16 @@ from app.services.lote_service import LoteService
 
 
 METODOS_PAGO_VALIDOS = {"efectivo", "debito", "credito", "transferencia"}
+MAX_MOTIVO = 200
+
+
+def redondear_efectivo(total: int) -> int:
+    """
+    No hay monedas de $1 ni de $5: el total en efectivo termina en 0. De 1 a 5
+    baja y de 6 a 9 sube. caja.js hace la misma cuenta para mostrarla.
+    """
+    resto = total % 10
+    return total - resto if resto <= 5 else total - resto + 10
 
 
 class VentaService:
@@ -127,6 +137,11 @@ class VentaService:
         if total < 0:
             raise ValueError("El descuento no puede ser mayor que el subtotal.")
 
+        redondeo = 0
+        if metodo_pago == "efectivo":
+            redondeo = redondear_efectivo(total) - total
+            total += redondeo
+
         validar_tope(total)
 
         if total_mostrado is not None and total_mostrado != total:
@@ -157,6 +172,7 @@ class VentaService:
             cliente_id=cliente_id,
             subtotal=subtotal,
             descuento=descuento,
+            redondeo=redondeo,
             total=total,
             metodo_pago=metodo_pago,
             monto_recibido=monto_recibido,
@@ -227,7 +243,7 @@ class VentaService:
         db: Session,
         venta_id: int,
         usuario_id: int,
-        motivo: str | None = None,
+        motivo: str,
         solo_turno_actual: bool = False,
     ) -> Venta:
         """
@@ -240,6 +256,10 @@ class VentaService:
         detalles — solo cambia `estado` a "anulada" (sección 8, punto
         10 del Prompt Maestro: no eliminar físicamente).
         """
+        motivo = (motivo or "").strip()
+        if not motivo:
+            raise ValueError("Escribe el motivo para anular la venta.")
+        motivo = motivo[:MAX_MOTIVO]
 
         sesion = CajaSesionRepository.obtener_abierta(db, bloquear=True)
         if sesion is None:
@@ -294,10 +314,6 @@ class VentaService:
                 lote.cantidad_disponible += consumo.cantidad
                 db.flush()
 
-        descripcion = f"Anulación venta #{venta.id}"
-        if motivo:
-            descripcion += f" — {motivo}"
-
         movimiento_caja = CajaMovimiento(
             caja_sesion_id=sesion.id,
             tipo_movimiento="ANULACION_VENTA",
@@ -305,12 +321,13 @@ class VentaService:
             referencia_id=venta.id,
             monto=-venta.total,
             fecha=hoy(),
-            descripcion=descripcion,
+            descripcion=f"Anulación venta #{venta.id} — {motivo}",
             usuario_id=usuario_id,
         )
         CajaMovimientoRepository.crear(db, movimiento_caja)
 
         venta.estado = "anulada"
+        venta.motivo_anulacion = motivo
 
         try:
             db.commit()
@@ -377,8 +394,10 @@ class VentaService:
                     "cliente": (
                         clientes[venta.cliente_id].nombre if venta.cliente_id else ""
                     ),
+                    "redondeo": venta.redondeo,
                     "total": venta.total,
                     "estado": venta.estado,
+                    "motivo_anulacion": venta.motivo_anulacion,
                     "lineas": lineas,
                     # Vacío si la venta es anterior al registro de costos.
                     "costo": None if None in costos else sum(costos),

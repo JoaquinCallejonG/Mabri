@@ -32,7 +32,7 @@ class AvisosService:
     @staticmethod
     def listar(db: Session, es_administrador: bool) -> list[dict]:
         avisos = (
-            AvisosService._de_caja(db)
+            AvisosService._de_caja(db, es_administrador)
             + AvisosService._de_stock(db)
             + AvisosService._de_facturas(db)
         )
@@ -45,22 +45,41 @@ class AvisosService:
         return {"nivel": nivel, "titulo": titulo, "detalle": detalle, "enlace": enlace}
 
     @staticmethod
-    def _de_caja(db: Session) -> list[dict]:
+    def _de_caja(db: Session, es_administrador: bool) -> list[dict]:
         sesion = CajaService.obtener_sesion_abierta(db)
         if sesion is None:
             return []
+
+        avisos = []
         apertura = sesion.fecha_apertura.astimezone(ZONA)
-        if apertura.date() >= hoy():
-            return []
-        return [
-            AvisosService._aviso(
-                "urgente",
-                "La caja sigue abierta desde otro día",
-                f"Se abrió el {apertura:%d/%m/%Y} a las {apertura:%H:%M}. "
-                "Cuéntala y ciérrala.",
-                "/caja",
+        if apertura.date() < hoy():
+            avisos.append(
+                AvisosService._aviso(
+                    "urgente",
+                    "La caja sigue abierta desde otro día",
+                    f"Se abrió el {apertura:%d/%m/%Y} a las {apertura:%H:%M}. "
+                    "Cuéntala y ciérrala.",
+                    "/caja",
+                )
             )
-        ]
+
+        # Quien abrió ya lo confirmó en la pantalla: esto es para el dueño.
+        cierre = CajaService.obtener_ultimo_cierre(db) if es_administrador else None
+        if cierre is not None and cierre.efectivo_contado is not None:
+            cambio = sesion.monto_inicial - cierre.efectivo_contado
+            if cambio:
+                avisos.append(
+                    AvisosService._aviso(
+                        "atencion",
+                        f"La caja abrió con {pesos(abs(cambio))} "
+                        f"{'menos' if cambio < 0 else 'más'} que el último cierre",
+                        f"El turno {cierre.turno} cerró con "
+                        f"{pesos(cierre.efectivo_contado)} y este abrió con "
+                        f"{pesos(sesion.monto_inicial)}.",
+                        f"/caja/cierres/{cierre.id}",
+                    )
+                )
+        return avisos
 
     @staticmethod
     def _de_stock(db: Session) -> list[dict]:
