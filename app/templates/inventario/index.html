@@ -437,25 +437,29 @@ Inventario | Mabri POS
                         Producto <span>*</span>
                     </label>
 
-                    <select
-                        id="movement-product"
-                        name="producto_id"
-                        required
-                    >
-                        <option value="">
-                            Seleccionar producto
-                        </option>
-
-                        {% for producto in productos_lista %}
-                            <option
-                                value="{{ producto.id }}"
-                                data-current-stock="{{ producto.stock }}"
-                            >
-                                {{ producto.nombre }}
-                                — Stock: {{ producto.stock }}
+                    <div class="con-escaner con-escaner--al-lado">
+                        <select
+                            id="movement-product"
+                            name="producto_id"
+                            required
+                        >
+                            <option value="">
+                                Seleccionar producto
                             </option>
-                        {% endfor %}
-                    </select>
+
+                            {% for producto in productos_lista %}
+                                <option
+                                    value="{{ producto.id }}"
+                                    data-current-stock="{{ producto.stock }}"
+                                    data-codigo="{{ producto.codigo_barras or '' }}"
+                                >
+                                    {{ producto.nombre }}
+                                    — Stock: {{ producto.stock }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                        {{ boton_escanear(en="#movement-product") }}
+                    </div>
                 </div>
 
 

@@ -291,6 +291,54 @@ document.addEventListener("DOMContentLoaded", () => {
     };
 
 
+    // =====================================================
+    // ESCANEAR (cámara o lector): si el producto existe se muestra; si no,
+    // se abre el registro con el código ya puesto.
+    // =====================================================
+
+    const conCodigo = (codigo) => productCards.find(
+        (card) => card.dataset.productCode
+            && Escaner.normalizar(card.dataset.productCode)
+                === Escaner.normalizar(codigo).toLowerCase()
+    );
+    const nombreDe = (card) => card.querySelector("h3").textContent.trim();
+
+    document.getElementById("escanear-producto")?.addEventListener("click", () => {
+        Escaner.abrir({
+            titulo: "Buscar o registrar un producto",
+            alLeer(codigo) {
+                const existe = conCodigo(codigo);
+                searchInput.value = existe ? existe.dataset.productCode : "";
+                categoryFilter.value = stockFilter.value = "";
+                filterProducts();
+                if (existe) return { ok: true, texto: nombreDe(existe) };
+
+                // Solo el administrador registra productos.
+                if (!document.querySelector("[data-open-create-product]")) {
+                    return { ok: false, texto: `Ningún producto tiene el código ${codigo}.` };
+                }
+
+                document.getElementById("create-code").value = codigo;
+                openModal(createModal);
+                Avisos.mostrar(`El código ${codigo} es nuevo. Completa los datos para registrarlo.`);
+                return { ok: true, texto: `Código nuevo: ${codigo}` };
+            },
+        });
+    });
+
+    // Avisa antes de guardar si el código ya es de otro producto.
+    ["create-code", "edit-code"].forEach((id) => {
+        document.getElementById(id)?.addEventListener("change", (event) => {
+            const otro = event.target.value.trim() && conCodigo(event.target.value);
+            const propio = id === "edit-code" ? document.getElementById("edit-id").value : "";
+            const idOtro = otro && otro.querySelector("[data-open-edit-product]")?.dataset.id;
+            if (otro && idOtro !== propio) {
+                Avisos.mostrar(`Ese código ya lo tiene "${nombreDe(otro)}".`);
+            }
+        });
+    });
+
+
     searchInput?.addEventListener("input", filterProducts);
     categoryFilter?.addEventListener("change", filterProducts);
     stockFilter?.addEventListener("change", filterProducts);

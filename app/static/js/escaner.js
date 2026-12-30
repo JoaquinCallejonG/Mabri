@@ -1,13 +1,17 @@
 /*
- * Escáner con la cámara del celular o la webcam: códigos de barras y QR.
+ * Escáner de códigos de barras y QR, con la cámara o con un lector.
+ *
+ * "Lector de barras" es para una pistola USB o Bluetooth, que escribe el código
+ * como un teclado y aprieta Enter. También sirve para escribirlo a mano.
  *
  *   Escaner.abrir({ titulo, alLeer(codigo) { … }, continuo: true });
  *
  * `alLeer` devuelve { ok, texto } para mostrarlo bajo la imagen. Con `continuo`
  * la cámara sigue abierta y cada producto se cuenta una vez hasta que sale de
- * la imagen; sin `continuo` se cierra con la primera lectura.
+ * la imagen; sin `continuo` se cierra con la primera lectura que sirva.
  *
- * Un botón con data-escanear-en="#campo" escribe el código en ese campo.
+ * Un botón con data-escanear-en="#campo" escribe el código en ese campo. Si es
+ * una lista, elige la opción que tenga ese data-codigo.
  *
  * El navegador solo presta la cámara con https:// o en localhost. Si no se
  * puede, queda "Usar una foto", que funciona siempre. La imagen se lee en el
@@ -22,6 +26,7 @@ window.Escaner = (() => {
     const FUERA_DE_VISTA = 1000; // ms sin verlo para poder contarlo de nuevo
     const LARGO_MAXIMO = 50; // el de productos.codigo_barras
     const CAMARA_ELEGIDA = "mabri-camara";
+    const MODO_ELEGIDO = "mabri-modo-escaner"; // "camara" o "lector"
 
     const ERRORES = {
         NotAllowedError: "No hay permiso para usar la cámara. Actívalo en el candado de la barra de direcciones y vuelve a abrir el escáner.",
@@ -29,7 +34,7 @@ window.Escaner = (() => {
         NotReadableError: "Otra aplicación está usando la cámara. Ciérrala y vuelve a intentar.",
     };
 
-    let ventana, video, estado, botonCamara, botonLuz, entradaFoto;
+    let ventana, video, estado, botonCamara, botonLuz, entradaFoto, entradaLector;
     let cargando = null;
     let pedido = null; // { alLeer, continuo }; null con la ventana cerrada
     let flujo = null;
@@ -75,6 +80,14 @@ window.Escaner = (() => {
                 <h2 id="escaner-titulo"></h2>
                 <button type="button" class="escaner__cerrar" aria-label="Cerrar escáner">×</button>
             </div>
+            <div class="escaner__modos" role="group" aria-label="Cómo leer el código">
+                <button type="button" data-modo="camara">Cámara</button>
+                <button type="button" data-modo="lector">Lector de barras</button>
+            </div>
+            <form class="escaner__lector">
+                <input type="text" aria-label="Código" placeholder="Código" autocomplete="off" autocapitalize="off" spellcheck="false">
+                <button type="submit">Usar</button>
+            </form>
             <div class="escaner__imagen">
                 <video playsinline muted></video>
                 <span class="escaner__guia" aria-hidden="true"></span>
@@ -92,6 +105,7 @@ window.Escaner = (() => {
         botonCamara = ventana.querySelector("[data-camara]");
         botonLuz = ventana.querySelector("[data-luz]");
         entradaFoto = ventana.querySelector("input[type='file']");
+        entradaLector = ventana.querySelector(".escaner__lector input");
 
         ventana.querySelector(".escaner__cerrar").addEventListener("click", () => ventana.close());
         ventana.querySelector("[data-listo]").addEventListener("click", () => ventana.close());
@@ -100,12 +114,52 @@ window.Escaner = (() => {
         botonLuz.addEventListener("click", cambiarLuz);
         entradaFoto.addEventListener("change", leerFoto);
 
+        ventana.querySelectorAll("[data-modo]").forEach((boton) => {
+            boton.addEventListener("click", () => {
+                localStorage.setItem(MODO_ELEGIDO, boton.dataset.modo);
+                usarModo();
+            });
+        });
+        ventana.querySelector(".escaner__lector").addEventListener("submit", (evento) => {
+            evento.preventDefault();
+            const codigo = normalizar(entradaLector.value);
+            entradaLector.value = "";
+            entradaLector.focus();
+            if (codigo) entregar(codigo);
+        });
+        // Si se tocó otra parte de la ventana, el lector igual escribe en su campo.
+        ventana.addEventListener("keydown", (evento) => {
+            if (modo() === "lector" && evento.target !== entradaLector
+                && !evento.ctrlKey && !evento.metaKey && /^[\w-]$/.test(evento.key)) {
+                entradaLector.focus();
+            }
+        });
+
         // Con la pantalla apagada o en otra aplicación, la cámara no queda prendida.
         document.addEventListener("visibilitychange", () => {
             if (document.hidden) apagar();
-            else if (pedido && !flujo) encender();
+            else if (pedido && !flujo && modo() === "camara") encender();
         });
         document.body.append(ventana);
+    }
+
+    const modo = () => (localStorage.getItem(MODO_ELEGIDO) === "lector" ? "lector" : "camara");
+
+    function usarModo() {
+        const conLector = modo() === "lector";
+        ventana.classList.toggle("escaner--lector", conLector);
+        ventana.querySelectorAll("[data-modo]").forEach((boton) => {
+            boton.setAttribute("aria-pressed", String(boton.dataset.modo === modo()));
+        });
+        if (!conLector) {
+            encender();
+            return;
+        }
+        apagar();
+        botonCamara.hidden = botonLuz.hidden = true;
+        decir("Pasa el lector por el código, o escríbelo y presiona Enter.");
+        entradaLector.value = "";
+        entradaLector.focus();
     }
 
     function alCerrar() {
@@ -151,7 +205,7 @@ window.Escaner = (() => {
                 : await pedir(trasera);
 
             // Se cerró, se apagó la pantalla o se pidió otra mientras abría.
-            if (pedido !== actual || !pedido || flujo || document.hidden) {
+            if (pedido !== actual || !pedido || flujo || document.hidden || modo() !== "camara") {
                 nuevo.getTracks().forEach((pista) => pista.stop());
                 return;
             }
@@ -160,7 +214,7 @@ window.Escaner = (() => {
             await video.play();
             await cargarLector();
         } catch (error) {
-            if (pedido !== actual || error.name === "AbortError") return;
+            if (pedido !== actual || modo() !== "camara" || error.name === "AbortError") return;
             apagar();
             decir(ERRORES[error.name] || "No se pudo abrir el escáner. Revisa la conexión y vuelve a intentar.", "error");
             return;
@@ -257,7 +311,7 @@ window.Escaner = (() => {
         const respuesta = alLeer(codigo) || { ok: true, texto: `Código ${codigo}` };
         avisar(respuesta.ok);
         decir(respuesta.texto, respuesta.ok ? "ok" : "error");
-        if (!continuo) ventana.close();
+        if (!continuo && respuesta.ok) ventana.close();
     }
 
     /* Un pitido corto como el de una pistola; grave si no se encontró. */
@@ -304,7 +358,7 @@ window.Escaner = (() => {
         ventana.querySelector("h2").textContent = titulo;
         ventana.querySelector("[data-listo]").hidden = !continuo;
         ventana.showModal();
-        encender();
+        usarModo();
     }
 
     document.addEventListener("click", (evento) => {
@@ -313,8 +367,20 @@ window.Escaner = (() => {
         const campo = document.querySelector(boton.dataset.escanearEn);
         abrir({
             alLeer(codigo) {
-                campo.value = codigo;
+                if (campo.matches("select")) {
+                    const opcion = [...campo.options].find(
+                        (o) => o.dataset.codigo && normalizar(o.dataset.codigo) === codigo
+                    );
+                    if (!opcion) {
+                        return { ok: false, texto: `Ningún producto tiene el código ${codigo}.` };
+                    }
+                    campo.value = opcion.value;
+                } else {
+                    campo.value = codigo;
+                }
                 campo.dispatchEvent(new Event("input", { bubbles: true }));
+                campo.dispatchEvent(new Event("change", { bubbles: true }));
+                return { ok: true, texto: `Código ${codigo}` };
             },
         });
     });
