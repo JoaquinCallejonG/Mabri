@@ -5,6 +5,7 @@
  *   Avisos.mostrar("Solo quedan 3 unidades.");            // advertencia
  *   Avisos.mostrar("Venta registrada.", "exito");         // exito | error
  *   const r = await Avisos.confirmar({ titulo, texto, boton, campo });
+ *   // `obligatorio: true` no deja aceptar con `campo` vacío.
  *   // `peligro: false` pinta el botón de verde: guardar, no borrar.
  *   // r es null si se canceló; si no, el texto de `campo` ("" sin campo).
  *
@@ -56,11 +57,16 @@ window.Avisos = (() => {
         if (DURACION[tipo]) setTimeout(() => aviso.remove(), DURACION[tipo]);
     }
 
-    function confirmar({ titulo, texto = "", boton = "Confirmar", campo = null, peligro = true }) {
+    function confirmar({ titulo, texto = "", boton = "Confirmar", campo = null, obligatorio = false, peligro = true }) {
         return new Promise((resolver) => {
             const ventana = crear("dialog", "confirmacion");
             const form = crear("form");
             form.method = "dialog";
+            form.noValidate = true;
+            form.addEventListener("submit", (evento) => {
+                if (entrada) entrada.value = entrada.value.trim();
+                if (!validar(form)) evento.preventDefault();
+            });
             form.append(crear("h2", "", titulo));
             if (texto) form.append(crear("p", "", texto));
 
@@ -69,6 +75,7 @@ window.Avisos = (() => {
                 const etiqueta = crear("label", "", campo);
                 entrada = crear("input");
                 entrada.maxLength = 200;
+                entrada.required = obligatorio;
                 etiqueta.append(entrada);
                 form.append(etiqueta);
             }

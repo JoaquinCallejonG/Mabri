@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% from "caja/_piezas.html" import pesos, nombres_pago, tabla_ventas, desglose, diferencia with context %}
+
+{% block title %}Cierre de caja | Mabri POS{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', path='css/facturas.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='css/facturas-extra.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='css/caja.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='css/caja-extra.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="invoices-page">
+
+    <header class="invoices-header">
+        <div>
+            <p class="invoices-eyebrow"><a href="/caja/cierres">← Cierres de caja</a></p>
+            <h1>Turno {{ sesion.turno }} del {{ sesion.fecha_apertura.strftime("%d/%m/%Y") }}</h1>
+            <p>
+                Abrió {{ abrio }} a las {{ sesion.fecha_apertura.strftime("%H:%M") }}.
+                Cerró {{ cerro }}{% if sesion.fecha_cierre %} el {{ sesion.fecha_cierre.strftime("%d/%m/%Y a las %H:%M") }}{% endif %}.
+            </p>
+        </div>
+    </header>
+
+    <section class="invoice-stats">
+        <article class="invoice-stat">
+            <span>Debería haber</span>
+            <strong>{{ pesos(sesion.monto_esperado) if sesion.monto_esperado is not none else "Sin dato" }}</strong>
+            <small>Calculado al cerrar</small>
+        </article>
+        <article class="invoice-stat">
+            <span>Contado</span>
+            <strong>{{ pesos(sesion.efectivo_contado) if sesion.efectivo_contado is not none else "Sin dato" }}</strong>
+            <small>Efectivo en el cajón</small>
+        </article>
+        <article class="invoice-stat invoice-stat--highlight">
+            <span>Diferencia</span>
+            <strong>{{ diferencia(sesion.diferencia) }}</strong>
+            <small>{{ sesion.observacion or "Sin observación" }}</small>
+        </article>
+    </section>
+
+    <section class="invoices-panel closing-panel">
+        <div class="close-columns">
+            {{ desglose(
+                resumen,
+                sesion.monto_inicial,
+                sesion.monto_esperado if sesion.monto_esperado is not none else resumen.efectivo_esperado + anulado_despues.get("efectivo", 0),
+                anulado_despues,
+            ) }}
+        </div>
+    </section>
+
+    <section class="invoices-panel closing-panel">
+        <h2>Anulaciones</h2>
+        {% if anulaciones %}
+            <ul class="cash-movements">
+                {% for anulacion in anulaciones %}
+                    <li>
+                        <div>
+                            <strong>{{ anulacion.motivo or "Sin motivo escrito" }}</strong>
+                            <span>
+                                {{ anulacion.hora }} · Boleta N° {{ anulacion.numero_boleta }} ·
+                                {{ nombres_pago.get(anulacion.metodo_pago, anulacion.metodo_pago) }} ·
+                                {{ anulacion.usuario }}{% if anulacion.de_otro_turno %} · Era de otro turno{% endif %}
+                            </span>
+                        </div>
+                        <strong class="is-out">{{ pesos(-anulacion.total) }}</strong>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="shift-empty">No se anuló ninguna venta en este turno.</p>
+        {% endif %}
+    </section>
+
+    <section class="invoices-panel closing-panel">
+        <h2>Retiros e ingresos</h2>
+        {% if movimientos %}
+            <ul class="cash-movements">
+                {% for movimiento in movimientos %}
+                    <li>
+                        <div>
+                            <strong>{{ movimiento.descripcion }}</strong>
+                            <span>{{ movimiento.hora }} · {{ movimiento.categoria }}</span>
+                        </div>
+                        <strong class="{{ 'is-out' if movimiento.monto < 0 else 'is-in' }}">
+                            {{ "+" if movimiento.monto > 0 }}{{ pesos(movimiento.monto) }}
+                        </strong>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="shift-empty">No hubo retiros ni ingresos.</p>
+        {% endif %}
+    </section>
+
+    <section class="invoices-panel closing-panel">
+        <h2>Ventas del turno</h2>
+        {% if ventas %}
+            {{ tabla_ventas(ventas, con_anular=False) }}
+        {% else %}
+            <p class="shift-empty">No hubo ventas en este turno.</p>
+        {% endif %}
+    </section>
+
+</section>
+{% endblock %}

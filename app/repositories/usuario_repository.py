@@ -65,6 +65,11 @@ class UsuarioRepository:
         return usuario
 
     @staticmethod
+    def nombres_por_id(db: Session, usuario_ids: set[int]) -> dict[int, str]:
+        sentencia = select(Usuario.id, Usuario.nombre).where(Usuario.id.in_(usuario_ids))
+        return {usuario_id: nombre for usuario_id, nombre in db.execute(sentencia)}
+
+    @staticmethod
     def listar(db: Session) -> list[Usuario]:
         sentencia = select(Usuario).order_by(Usuario.activo.desc(), Usuario.nombre)
         return list(db.scalars(sentencia).all())

@@ -4,7 +4,7 @@ import logging
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from app.core.dependencies import DatabaseSession, UsuarioActual
+from app.core.dependencies import DatabaseSession, SoloAdministrador, UsuarioActual
 from app.core.respuestas import volver
 from app.repositories.usuario_repository import UsuarioRepository
 from app.repositories.venta_repository import VentaRepository
@@ -64,12 +64,15 @@ def ver_caja(
 
     caja = None
     resumen_turno: dict = {}
+    ultimo_cierre = None
     ventas_turno: list[dict] = []
     movimientos: list[dict] = []
     venta_buscada = None
     error = request.query_params.get("error")
 
-    if sesion is not None:
+    if sesion is None:
+        ultimo_cierre = CajaService.obtener_ultimo_cierre(db)
+    else:
         resumen_turno = CajaService.obtener_resumen_turno(db, sesion)
         ventas_turno = VentaService.listar_turno(db, sesion.id)
         movimientos = CajaService.listar_movimientos(db, sesion)
@@ -103,6 +106,7 @@ def ver_caja(
         context={
             "usuario": usuario_actual,
             "caja": caja,
+            "ultimo_cierre": ultimo_cierre,
             "resumen_turno": resumen_turno,
             "ventas_turno": ventas_turno,
             "venta_buscada": venta_buscada,
@@ -195,7 +199,7 @@ def anular_venta(
             db,
             venta_id=venta_id,
             usuario_id=usuario_actual.id,
-            motivo=motivo or None,
+            motivo=motivo or "",
             solo_turno_actual=usuario_actual.rol != "administrador",
         )
     except ValueError as error:
@@ -216,6 +220,7 @@ def registrar_movimiento(
     monto: int = Form(...),
     categoria: str = Form(""),
     descripcion: str = Form(""),
+    repetir: bool = Form(False),
 ):
     try:
         movimiento = CajaService.registrar_movimiento(
@@ -224,6 +229,7 @@ def registrar_movimiento(
             monto=monto,
             categoria=categoria,
             descripcion=descripcion,
+            repetir=repetir,
             usuario_id=usuario_actual.id,
         )
     except ValueError as error:
@@ -262,3 +268,45 @@ def cerrar_caja(
         )
 
     return _volver(mensaje=f"Caja cerrada. {cuadre}")
+
+
+@router.get("/cierres", response_class=HTMLResponse)
+def ver_cierres(
+    request: Request,
+    db: DatabaseSession,
+    usuario_actual: SoloAdministrador,
+    antes_de: int | None = None,
+):
+    return templates.TemplateResponse(
+        request=request,
+        name="caja/cierres.html",
+        context={
+            "usuario": usuario_actual,
+            "antes_de": antes_de,
+            "error": request.query_params.get("error"),
+            **CajaService.listar_cierres(db, antes_de),
+        },
+    )
+
+
+@router.get("/cierres/{sesion_id}", response_class=HTMLResponse)
+def ver_cierre(
+    request: Request,
+    db: DatabaseSession,
+    usuario_actual: SoloAdministrador,
+    sesion_id: int,
+):
+    try:
+        cierre = CajaService.obtener_cierre(db, sesion_id)
+    except ValueError as error:
+        return volver("/caja/cierres", error=str(error))
+
+    return templates.TemplateResponse(
+        request=request,
+        name="caja/cierre.html",
+        context={
+            "usuario": usuario_actual,
+            "ventas": VentaService.listar_turno(db, sesion_id),
+            **cierre,
+        },
+    )

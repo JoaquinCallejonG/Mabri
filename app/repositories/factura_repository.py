@@ -109,10 +109,10 @@ class FacturaRepository:
         return list(db.scalars(sentencia).all())
 
     @staticmethod
-    def ultimo_costo_con_iva(db: Session) -> dict[int, int]:
+    def _ultimas_compras(db: Session) -> list[tuple[int, int, int, int]]:
         """
-        {producto_id: costo unitario de su última compra vigente}. Suma el IVA
-        de esa factura, porque el precio de venta también lo incluye.
+        [(producto, costo unitario, neto y total de esa factura)] de la última
+        compra vigente de cada producto.
         """
         sentencia = (
             select(
@@ -130,9 +130,25 @@ class FacturaRepository:
                 FacturaDetalle.id.desc(),
             )
         )
+        return [tuple(fila) for fila in db.execute(sentencia)]
+
+    @staticmethod
+    def ultimo_costo(db: Session) -> dict[int, int]:
+        """{producto_id: costo unitario de su última compra, como en la factura}."""
+        return {
+            producto_id: costo
+            for producto_id, costo, _, _ in FacturaRepository._ultimas_compras(db)
+        }
+
+    @staticmethod
+    def ultimo_costo_con_iva(db: Session) -> dict[int, int]:
+        """
+        Lo mismo, sumando el IVA de esa factura: el precio de venta también lo
+        incluye.
+        """
         return {
             producto_id: round(costo * total / neto) if neto else costo
-            for producto_id, costo, neto, total in db.execute(sentencia)
+            for producto_id, costo, neto, total in FacturaRepository._ultimas_compras(db)
         }
 
     @staticmethod

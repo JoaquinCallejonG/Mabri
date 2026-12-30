@@ -312,3 +312,14 @@ label.table-action:focus-within {
 .form-field input[type="file"] {
     padding-block: 9px;
 }
+
+/* Historial de cierres de caja */
+.closing-short {
+    color: var(--error);
+}
+
+.closings-pages {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}

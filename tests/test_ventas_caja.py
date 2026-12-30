@@ -107,7 +107,7 @@ def test_anular_devuelve_stock_y_compensa_caja(
     assert db.scalar(select(func.sum(CajaMovimiento.monto))) == 0
 
     with pytest.raises(ValueError, match="no puede anularse"):
-        VentaService.anular_venta(db, venta.id, usuario.id)
+        VentaService.anular_venta(db, venta.id, usuario.id, "Error de prueba")
 
 
 def test_no_se_abren_dos_cajas(db, usuario, caja_abierta):
@@ -122,7 +122,7 @@ def test_cierre_solo_espera_el_efectivo(
     vender(db, usuario, [(producto, 3)])
     vender(db, usuario, [(producto, 2)], metodo_pago="debito")
     anulada = vender(db, usuario, [(producto, 1)])
-    VentaService.anular_venta(db, anulada.id, usuario.id)
+    VentaService.anular_venta(db, anulada.id, usuario.id, "Error de prueba")
 
     sesion, diferencia = CajaService.cerrar_caja(
         db, 22500, usuario.id, observacion="Faltó una moneda de 500"

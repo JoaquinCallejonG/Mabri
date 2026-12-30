@@ -58,7 +58,7 @@ def test_mismo_producto_en_dos_lineas_no_repite_lote(
 def test_anular_devuelve_a_los_mismos_lotes(db, usuario, caja_abierta, dos_compras):
     producto, _ = dos_compras
     venta = vender(db, usuario, [(producto, 6)])
-    VentaService.anular_venta(db, venta.id, usuario.id)
+    VentaService.anular_venta(db, venta.id, usuario.id, "Error de prueba")
     assert saldos(db, producto) == [5, 5]
     assert producto.stock == 10
     assert costo(db, vender(db, usuario, [(producto, 6)])) == [4400]
@@ -134,5 +134,5 @@ def test_venta_antigua_sin_costo_se_puede_anular(
     db.commit()
 
     assert VentaService.listar_turno(db, caja_abierta.id)[0]["costo"] is None
-    VentaService.anular_venta(db, venta.id, usuario.id)
+    VentaService.anular_venta(db, venta.id, usuario.id, "Error de prueba")
     assert producto.stock == 10

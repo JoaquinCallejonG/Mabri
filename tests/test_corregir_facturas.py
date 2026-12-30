@@ -137,7 +137,7 @@ def test_costo_corregido_llega_a_las_ventas(
     assert sorted(c.costo_unitario for c in consumos) == [500, 700]
     assert (venta.total, pan.stock) == (3000, 4)
 
-    VentaService.anular_venta(db, venta.id, usuario.id)
+    VentaService.anular_venta(db, venta.id, usuario.id, "Error de prueba")
     assert (pan.stock, saldos(db, pan)) == (7, [2, 5])
 
 

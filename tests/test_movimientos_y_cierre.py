@@ -174,7 +174,7 @@ def test_historial_muestra_solo_el_turno_y_marca_anuladas(
     nueva_caja = cambiar_de_turno(db, usuario, 21000)
     vigente = vender(db, usuario, [(pan, 2)])
     anulada = vender(db, usuario, [(pan, 3)])
-    VentaService.anular_venta(db, anulada.id, usuario.id)
+    VentaService.anular_venta(db, anulada.id, usuario.id, "Error de prueba")
 
     filas = VentaService.listar_turno(db, nueva_caja.id)
 
@@ -210,7 +210,7 @@ def test_anular_venta_de_turno_cerrado_sale_de_la_caja_actual(
     vieja = vender(db, usuario, [(producto, 1)])
     nueva_caja = cambiar_de_turno(db, usuario, 23000)
 
-    VentaService.anular_venta(db, vieja.id, usuario.id)
+    VentaService.anular_venta(db, vieja.id, usuario.id, "Error de prueba")
 
     assert producto.stock == 10
     assert esperado(db, nueva_caja) == 2000
@@ -223,7 +223,7 @@ def test_anular_venta_con_tarjeta_no_saca_efectivo(
 ):
     vieja = vender(db, usuario, [(crear_producto(), 1)], metodo_pago="debito")
     nueva_caja = cambiar_de_turno(db, usuario, 20000)
-    VentaService.anular_venta(db, vieja.id, usuario.id)
+    VentaService.anular_venta(db, vieja.id, usuario.id, "Error de prueba")
     assert esperado(db, nueva_caja) == 5000
 
 
@@ -231,7 +231,7 @@ def test_no_se_anula_sin_caja_abierta(db, usuario, caja_abierta, crear_producto)
     venta = vender(db, usuario, [(crear_producto(), 1)])
     CajaService.cerrar_caja(db, 21000, usuario.id)
     with pytest.raises(ValueError, match="caja abierta"):
-        VentaService.anular_venta(db, venta.id, usuario.id)
+        VentaService.anular_venta(db, venta.id, usuario.id, "Error de prueba")
 
 
 def test_no_se_devuelve_efectivo_que_ya_no_esta(
@@ -240,7 +240,7 @@ def test_no_se_devuelve_efectivo_que_ya_no_esta(
     venta = vender(db, usuario, [(crear_producto(precio=1000), 1)])
     retirar(db, usuario, 20500)
     with pytest.raises(ValueError, match=r"Solo hay \$500"):
-        VentaService.anular_venta(db, venta.id, usuario.id)
+        VentaService.anular_venta(db, venta.id, usuario.id, "Error de prueba")
     db.rollback()
     assert db.scalar(select(Venta.estado)) == "completada"
 
