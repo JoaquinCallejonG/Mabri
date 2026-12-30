@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_escaner.html" import boton_escanear %}
 
 {% block title %}Bodegas | Mabri POS{% endblock %}
 
@@ -59,12 +60,15 @@
         <form method="post" action="/bodegas/mover" class="providers-form" style="margin: 0 24px 24px;" data-validar>
             <div class="form-field form-field--wide">
                 <label for="mover-producto">Producto <span>*</span></label>
-                <select id="mover-producto" name="producto_id" required>
-                    <option value="">Elige un producto</option>
-                    {% for producto in productos %}
-                        <option value="{{ producto.id }}">{{ producto.nombre }} ({{ producto.stock }} en total)</option>
-                    {% endfor %}
-                </select>
+                <div class="con-escaner con-escaner--al-lado">
+                    <select id="mover-producto" name="producto_id" required>
+                        <option value="">Elige un producto</option>
+                        {% for producto in productos %}
+                            <option value="{{ producto.id }}" data-codigo="{{ producto.codigo_barras or '' }}">{{ producto.nombre }} ({{ producto.stock }} en total)</option>
+                        {% endfor %}
+                    </select>
+                    {{ boton_escanear(en="#mover-producto") }}
+                </div>
             </div>
             <div class="form-field">
                 <label for="mover-desde">Desde <span>*</span></label>
@@ -238,4 +242,8 @@
     {% endif %}
 
 </section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', path='js/escaner.js') }}" defer></script>
 {% endblock %}

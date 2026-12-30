@@ -31,7 +31,26 @@
 La cámara en vivo exige `https://` o `localhost`. Por la red del almacén con
 `http://` no abre, y queda «Usar una foto», que sí funciona.
 
+### Segunda parte (2026-12-29)
+
+> Que esta misma lógica con la cámara la utilices en todos los lugares donde
+> tengas que escanear un producto: cargarlo, registrarlo, darle este número. Y
+> dejar habilitado el botón para el código de barras.
+
+- También en **Inventario → Registrar movimiento** y **Bodegas → Mover
+  mercadería**: el código elige el producto de la lista.
+- En **Productos**, un código que no existe abre el registro con el número ya
+  puesto. Al escribir o escanear un código que ya es de otro producto, avisa.
+- La ventana tiene dos opciones: **Cámara** y **Lector de barras**. La segunda
+  espera una pistola USB o Bluetooth, que escribe como un teclado, y también
+  permite anotar el código a mano. Se recuerda la última elegida en cada equipo.
+- Falta probar con un lector real cuando Joaquín tenga uno.
+
 ## Pantallas (M-36)
+
+- Los estilos llevan versión en su dirección (`app/templates_config.py`): al
+  actualizar Mabri el navegador no mezcla páginas nuevas con estilos viejos. Eso
+  causaba la lupa gigante de Facturas.
 
 - Una tabla que no cabe se muestra como tarjetas (`static/js/adaptable.js`).
 - En celular y tableta vertical, Caja sigue el orden productos, venta y pago. Una
